@@ -103,14 +103,7 @@ services:
       SQLSERVER_OPERATIONS_TIMEOUT_SECONDS: "1800"
       ENGINE_PROVISIONING_API_SHARED_NETWORK: ${ENGINE_PROVISIONING_API_SHARED_NETWORK:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:9000}
-      VITE_COMMERCIAL_API_URL: ${VITE_COMMERCIAL_API_URL:-}
-      CommercialAuth__ApiUrl: ${CommercialAuth__ApiUrl:-}
-      CommercialAuth__PublicKeyUrl: ${CommercialAuth__PublicKeyUrl:-https://api.dunckops.com/license-public.pem}
-      Installation__Name: ${Installation__Name:-${INSTALLATION_NAME:-}}
-      Installation__Fingerprint: ${Installation__Fingerprint:-${INSTALLATION_FINGERPRINT:-}}
       Setup__Token: ${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}
-      DUNCKOPS_LICENSE_KEY: ${DUNCKOPS_LICENSE_KEY:-}
-      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
       AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-/etc/dunckops/agent-release/envelope.json}
       AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
       AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-true}
@@ -164,13 +157,6 @@ services:
       LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
       LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:?LOCAL_MINIO_ACCESS_KEY is required}
       LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:?LOCAL_MINIO_SECRET_KEY is required}
-      VITE_COMMERCIAL_API_URL: ${VITE_COMMERCIAL_API_URL:-}
-      CommercialAuth__ApiUrl: ${CommercialAuth__ApiUrl:-}
-      CommercialAuth__PublicKeyUrl: ${CommercialAuth__PublicKeyUrl:-https://api.dunckops.com/license-public.pem}
-      Installation__Name: ${Installation__Name:-${INSTALLATION_NAME:-}}
-      Installation__Fingerprint: ${Installation__Fingerprint:-${INSTALLATION_FINGERPRINT:-}}
-      DUNCKOPS_LICENSE_KEY: ${DUNCKOPS_LICENSE_KEY:-}
-      LICENSE_PUBLIC_KEY: ${LICENSE_PUBLIC_KEY:-}
       AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-/etc/dunckops/agent-release/envelope.json}
       AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
       AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-true}

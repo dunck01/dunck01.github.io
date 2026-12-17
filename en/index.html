@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DunckOps Self-Hosted Installer | Install on Your VPS</title>
-    <meta name="description" content="Install the DunckOps Platform on your own VPS with the official self-hosted installer. Sign in and activate your license or start with the free plan." />
-    <meta property="og:title" content="DunckOps Self-Hosted Installer | Install on Your VPS" />
-    <meta property="og:description" content="Install the DunckOps Platform on your own VPS with the official self-hosted installer. Sign in and activate your license or start with the free plan." />
+    <title>DunckOps Installer | Open source and self-hosted</title>
+    <meta name="description" content="Install DunckOps, open source (Apache-2.0) backup and point-in-time recovery, on your own VPS. No license, no plans and no telemetry." />
+    <meta property="og:title" content="DunckOps Installer | Open source and self-hosted" />
+    <meta property="og:description" content="Install DunckOps, open source (Apache-2.0) backup and point-in-time recovery, on your own VPS. No license, no plans and no telemetry." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://get.dunckops.com/en/" />
     <meta property="og:locale" content="en_US" />
@@ -24,46 +24,46 @@
         <a href="/en/" data-language="en" lang="en" hreflang="en" aria-current="page">English</a>
         <a href="/pt-br/" data-language="pt-BR" lang="pt-BR" hreflang="pt-BR">Portugu&#234;s (Brasil)</a>
       </nav>
-      <p class="eyebrow">DunckOps Self-Hosted</p>
-      <h1>Install your DunckOps stack on a VPS</h1>
+      <p class="eyebrow">DunckOps &#183; Open source &#183; Apache-2.0</p>
+      <h1>Install DunckOps on your VPS</h1>
       <p>
-        This domain distributes the official self-hosted installer. Run the command
-        below on your VPS and configure your license when you first sign in. If you
-        do not provide a key, a free license will be configured automatically.
+        This domain distributes the official DunckOps installer. Everything runs on your
+        own infrastructure: there is no license, plan, sign-up or telemetry, and every
+        feature is available on every installation.
       </p>
       <div class="actions" aria-label="Main actions">
-        <a class="button" href="https://dunckops.com/en">View plans on the official website</a>
-        <a class="button secondary" href="https://dunckops.com/en/login">Sign in</a>
+        <a class="button" href="https://github.com/dunck01/dunckops-db">Code on GitHub</a>
+        <a class="button secondary" href="https://github.com/dunck01/dunckops-db/tree/main/Docs">Documentation</a>
       </div>
-      <p>Set <code>DUNCKOPS_VERSION</code> to an actual published X.Y.Z release from the official catalog, without v. Never use latest or an invented version.</p>
-      <code>curl -fsSL https://get.dunckops.com/install.sh | sudo env DUNCKOPS_VERSION="${DUNCKOPS_VERSION:?Select a published release}" bash</code>
-      <section class="steps" aria-label="Installation steps">
+      <code>curl -fsSL https://get.dunckops.com/install.sh | sudo bash</code>
+      <p>The installer uses the latest published release. To pin a version, use <code>sudo env DUNCKOPS_VERSION=X.Y.Z bash</code> with a release that was actually published (never <code>latest</code>).</p>
+      <section class="steps" aria-label="Installation flow">
         <div class="step">
-          <strong>1. Run on your VPS</strong>
-          <span>The installer downloads everything to <code>/opt/dunckops</code> and starts Postgres, MinIO, API, worker, web, and Docker Agent.</span>
+          <strong>1. Run it on the VPS</strong>
+          <span>The installer downloads everything to <code>/opt/dunckops</code> and starts Postgres, MinIO, API, worker, web and Docker Agent.</span>
         </div>
         <div class="step">
-          <strong>2. Sign in to your account</strong>
-          <span>Use your DunckOps account to sign in to the self-hosted instance.</span>
+          <strong>2. Get the setup token</strong>
+          <span>The first-access token is <code>DUNCKOPS_SETUP_TOKEN</code> in <code>/opt/dunckops/.env</code>.</span>
         </div>
         <div class="step">
-          <strong>3. Configure your license</strong>
-          <span>Enter your key or leave it blank to activate the free plan.</span>
+          <strong>3. Create the Owner</strong>
+          <span>Open <code>/setup</code> over HTTPS or an SSH tunnel and create the company and the first account, both local.</span>
         </div>
       </section>
       <section aria-labelledby="database-engines">
-        <h2 id="database-engines">Database engines</h2>
-        <p>PostgreSQL, MySQL, MariaDB, MongoDB, and Apache Cassandra 5.0 are available, with engine-specific capabilities and limits. Apache Cassandra 5.0 (single node) has keyspace snapshots with verified restore and commitlog PITR; counters, materialized views, triggers and user-defined functions are not supported. Validate recovery in your environment before relying on any profile.</p>
-        <p>All plans authorize the same engines; limits and features vary by plan. The database limit counts the combined total across engines. This authorization does not enable features that have not been implemented. Apache Cassandra is a registered trademark of the Apache Software Foundation.</p>
+        <h2 id="database-engines">Databases</h2>
+        <p>PostgreSQL, MySQL, MariaDB, MongoDB and Apache Cassandra 5.0 are available, each with its own capabilities and limits. Apache Cassandra 5.0 (single node) has keyspace snapshots with verified restore and commitlog PITR; counters, materialized views, triggers and user-defined functions are not supported. Validate recovery in your environment before relying on any profile.</p>
+        <p>Apache Cassandra is a registered trademark of the Apache Software Foundation.</p>
       </section>
       <nav aria-label="Public files">
         <a href="/install.sh">install.sh</a>
         <a href="/docker-compose.prod.yml">docker-compose.prod.yml</a>
         <a href="/docker-compose.docker-ops.prod.yml">Docker Ops override</a>
         <a href="/env.production.example">env.production.example</a>
-        <a href="https://dunckops.com/en">dunckops.com</a>
+        <a href="https://github.com/dunck01/dunckops-db/releases/latest">Offline bundle</a>
       </nav>
-      <p class="note">Requirements: Docker 24+, Docker Compose v2+, and a DunckOps account. Default update command: <code>cd /opt/dunckops &amp;&amp; ./scripts/update.sh</code>.</p>
+      <p class="note">Requirements: Linux amd64, Docker 24+ and Docker Compose v2+. Standard update: <code>cd /opt/dunckops &amp;&amp; ./scripts/update.sh</code>. Questions and problems: <a href="https://github.com/dunck01/dunckops-db/discussions">Discussions</a> and <a href="https://github.com/dunck01/dunckops-db/issues">Issues</a>.</p>
     </main>
   </body>
 </html>

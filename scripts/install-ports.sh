@@ -219,7 +219,7 @@ report_install_access() {
     echo "  SSH_USER='usuario'; SSH_HOST='host-ou-dns-da-vps'; SSH_PORT='22'"
     printf '  ssh -N -o ExitOnForwardFailure=yes -L %q -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"\n' "127.0.0.1:$web_port:$BIND_HOST:$web_port"
     echo "Com tunel ativo, abra http://localhost:$web_port/$path; porta local deve estar livre."
-    echo "Nunca envie senha, chave de licenca ou token de setup por HTTP publico."
+    echo "Nunca envie senha ou token de setup por HTTP publico."
     if [ -n "${INSTALL_ACCESS_HOST:-}" ]; then
         echo "Diagnostico remoto: $INSTALL_ACCESS_LABEL = $INSTALL_ACCESS_HOST; Web publicada em $WEB_PORT."
         echo "Nao garante alcance externo, NAT/firewall ou compatibilidade com binding restrito; nao use para credenciais."

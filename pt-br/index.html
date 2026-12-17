@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Instalador DunckOps Self-Hosted | Instale na Sua VPS</title>
-    <meta name="description" content="Instale a plataforma DunckOps na sua VPS com o instalador self-hosted oficial. Entre na sua conta e ative sua licen&#231;a ou comece com o plano gratuito." />
-    <meta property="og:title" content="Instalador DunckOps Self-Hosted | Instale na Sua VPS" />
-    <meta property="og:description" content="Instale a plataforma DunckOps na sua VPS com o instalador self-hosted oficial. Entre na sua conta e ative sua licen&#231;a ou comece com o plano gratuito." />
+    <title>Instalador DunckOps | Open source e self-hosted</title>
+    <meta name="description" content="Instale o DunckOps, backup e recupera&#231;&#227;o point-in-time open source (Apache-2.0), na sua pr&#243;pria VPS. Sem licen&#231;a, sem planos e sem telemetria." />
+    <meta property="og:title" content="Instalador DunckOps | Open source e self-hosted" />
+    <meta property="og:description" content="Instale o DunckOps, backup e recupera&#231;&#227;o point-in-time open source (Apache-2.0), na sua pr&#243;pria VPS. Sem licen&#231;a, sem planos e sem telemetria." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://get.dunckops.com/pt-br/" />
     <meta property="og:locale" content="pt_BR" />
@@ -24,46 +24,46 @@
         <a href="/en/" data-language="en" lang="en" hreflang="en">English</a>
         <a href="/pt-br/" data-language="pt-BR" lang="pt-BR" hreflang="pt-BR" aria-current="page">Portugu&#234;s (Brasil)</a>
       </nav>
-      <p class="eyebrow">DunckOps Self-Hosted</p>
-      <h1>Instale sua stack DunckOps em uma VPS</h1>
+      <p class="eyebrow">DunckOps &#183; Open source &#183; Apache-2.0</p>
+      <h1>Instale o DunckOps na sua VPS</h1>
       <p>
-        Este dom&#237;nio distribui o instalador self-hosted oficial. Execute o comando
-        abaixo na VPS e configure a licen&#231;a no primeiro login. Se voc&#234; n&#227;o informar
-        uma chave, uma licen&#231;a gratuita ser&#225; configurada automaticamente.
+        Este dom&#237;nio distribui o instalador oficial do DunckOps. Tudo roda na sua
+        infraestrutura: n&#227;o h&#225; licen&#231;a, planos, cadastro nem telemetria, e todos os
+        recursos est&#227;o dispon&#237;veis em toda instala&#231;&#227;o.
       </p>
       <div class="actions" aria-label="A&#231;&#245;es principais">
-        <a class="button" href="https://dunckops.com/pt-br">Ver planos no site oficial</a>
-        <a class="button secondary" href="https://dunckops.com/pt-br/login">Entrar</a>
+        <a class="button" href="https://github.com/dunck01/dunckops-db">C&#243;digo no GitHub</a>
+        <a class="button secondary" href="https://github.com/dunck01/dunckops-db/tree/main/Docs">Documenta&#231;&#227;o</a>
       </div>
-      <p>Defina <code>DUNCKOPS_VERSION</code> com uma release X.Y.Z realmente publicada no cat&#225;logo oficial, sem prefixo v. Nunca use latest ou um n&#250;mero fict&#237;cio.</p>
-      <code>curl -fsSL https://get.dunckops.com/install.sh | sudo env DUNCKOPS_VERSION="${DUNCKOPS_VERSION:?Selecione uma release publicada}" bash</code>
+      <code>curl -fsSL https://get.dunckops.com/install.sh | sudo bash</code>
+      <p>O instalador usa a release publicada mais recente. Para fixar uma vers&#227;o, use <code>sudo env DUNCKOPS_VERSION=X.Y.Z bash</code> com uma release realmente publicada (nunca <code>latest</code>).</p>
       <section class="steps" aria-label="Fluxo de instala&#231;&#227;o">
         <div class="step">
           <strong>1. Rode na VPS</strong>
           <span>O instalador baixa tudo em <code>/opt/dunckops</code> e sobe Postgres, MinIO, API, worker, web e Docker Agent.</span>
         </div>
         <div class="step">
-          <strong>2. Entre na conta</strong>
-          <span>Use sua conta DunckOps no login da inst&#226;ncia self-hosted.</span>
+          <strong>2. Pegue o token de setup</strong>
+          <span>O token de primeiro acesso fica em <code>DUNCKOPS_SETUP_TOKEN</code>, no arquivo <code>/opt/dunckops/.env</code>.</span>
         </div>
         <div class="step">
-          <strong>3. Configure a licen&#231;a</strong>
-          <span>Informe sua chave ou deixe em branco para ativar o plano gratuito.</span>
+          <strong>3. Crie o Owner</strong>
+          <span>Abra <code>/setup</code> por HTTPS ou t&#250;nel SSH e crie a empresa e a primeira conta, que s&#227;o locais.</span>
         </div>
       </section>
       <section aria-labelledby="database-engines">
         <h2 id="database-engines">Bancos de dados</h2>
         <p>PostgreSQL, MySQL, MariaDB, MongoDB e Apache Cassandra 5.0 est&#227;o dispon&#237;veis, com capacidades e limites espec&#237;ficos de cada motor. O Apache Cassandra 5.0 (node &#250;nico) tem snapshot de keyspace com restaura&#231;&#227;o verificada e PITR por commitlog; counters, views materializadas, triggers e fun&#231;&#245;es definidas pelo usu&#225;rio n&#227;o s&#227;o suportados. Valide a recupera&#231;&#227;o no seu ambiente antes de depender de qualquer perfil.</p>
-        <p>Todos os planos autorizam os mesmos motores; limites e recursos variam conforme o plano. O limite de bancos conta o total combinado entre motores. Essa autoriza&#231;&#227;o n&#227;o habilita recursos ainda n&#227;o implementados. Apache Cassandra &#233; marca registrada da Apache Software Foundation.</p>
+        <p>Apache Cassandra &#233; marca registrada da Apache Software Foundation.</p>
       </section>
       <nav aria-label="Arquivos p&#250;blicos">
         <a href="/install.sh">install.sh</a>
         <a href="/docker-compose.prod.yml">docker-compose.prod.yml</a>
         <a href="/docker-compose.docker-ops.prod.yml">Sobrescrita do Docker Ops</a>
         <a href="/env.production.example">env.production.example</a>
-        <a href="https://dunckops.com/pt-br">dunckops.com</a>
+        <a href="https://github.com/dunck01/dunckops-db/releases/latest">Bundle offline</a>
       </nav>
-      <p class="note">Requisitos: Docker 24+, Docker Compose v2+ e uma conta DunckOps. Atualiza&#231;&#227;o padr&#227;o: <code>cd /opt/dunckops &amp;&amp; ./scripts/update.sh</code>.</p>
+      <p class="note">Requisitos: Linux amd64, Docker 24+ e Docker Compose v2+. Atualiza&#231;&#227;o padr&#227;o: <code>cd /opt/dunckops &amp;&amp; ./scripts/update.sh</code>. D&#250;vidas e problemas: <a href="https://github.com/dunck01/dunckops-db/discussions">Discussions</a> e <a href="https://github.com/dunck01/dunckops-db/issues">Issues</a>.</p>
     </main>
   </body>
 </html>

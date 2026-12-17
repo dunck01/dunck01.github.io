@@ -10,11 +10,8 @@ echo ""
 
 REGISTRY_OWNER="${REGISTRY_OWNER:-dunck01}"
 BASE_URL="${DUNCKOPS_BASE_URL:-https://get.dunckops.com}"
-COMMERCIAL_PUBLIC_KEY_URL="${DUNCKOPS_COMMERCIAL_PUBLIC_KEY_URL:-https://api.dunckops.com/license-public.pem}"
 LEGACY_DB_PASSWORD="pitr-local"
 INSTALL_DIR="${DUNCKOPS_INSTALL_DIR:-/opt/dunckops}"
-DEFAULT_INSTALLATION_NAME="${DUNCKOPS_INSTALLATION_NAME:-$(hostname 2> /dev/null || echo dunckops-vps)}"
-DEFAULT_LICENSE_PUBLIC_KEY='-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs05YUntcWv5Uv2GNDWRQ\nJYXxk0JYPVoVxCJzY7DkOST5aHnTqwassVzIcg+Rrv1IobEJre3IeQzAoY99lkot\nGEDD4eiVNw00HlWF6p6p7xGimaRl4f+nW65mb6xVlyBscrU5WQl2GtesYkg+KRiY\nlINOcsXclKxWTQE3740w5yuktuGt8oUQuTQzRiC9GJmYEUrvsLsVc/RLuP9BYvSt\nQp8Pkym3gupAdWqh5sPL8PNYUremu6FoXA/vEBKxIoEhKFkjOCaM3SlwopHP/IlX\nFF0Nie2mKRX5pXgp0Yksj7DnXIJ9OukE//NkeIJ97vvZGLsoFcjCE2FbKwyxpH6l\nZwIDAQAB\n-----END PUBLIC KEY-----'
 
 prompt_input() {
     local prompt_text="$1"
@@ -77,7 +74,7 @@ set_env_value() {
     local key="$1"
     local value="$2"
 
-    if [[ "$key" == INSTALLATION_FINGERPRINT || "$key" == DUNCKOPS_SETUP_TOKEN ]]; then
+    if [[ "$key" == DUNCKOPS_SETUP_TOKEN ]]; then
         value="${value//\\/\\\\}"
         value="${value//\"/\\\"}"
         value="${value//\$/\$\$}"
@@ -136,26 +133,6 @@ resolve_latest_release_version() {
     version="$(printf '%s\n' "$metadata" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p')"
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
     printf '%s' "$version"
-}
-
-try_download_license_public_key() {
-    local public_key=""
-
-    if command -v curl &> /dev/null; then
-        public_key="$(curl -fsSL "$COMMERCIAL_PUBLIC_KEY_URL" 2> /dev/null || true)"
-        if [ -z "$public_key" ]; then
-            public_key="$(curl -fsSL "${BASE_URL}/license-public.pem" 2> /dev/null || true)"
-        fi
-    elif command -v wget &> /dev/null; then
-        public_key="$(wget -q "$COMMERCIAL_PUBLIC_KEY_URL" -O - 2> /dev/null || true)"
-        if [ -z "$public_key" ]; then
-            public_key="$(wget -q "${BASE_URL}/license-public.pem" -O - 2> /dev/null || true)"
-        fi
-    fi
-
-    if printf '%s' "$public_key" | grep -q "BEGIN PUBLIC KEY"; then
-        printf '%s' "$public_key" | sed ':a;N;$!ba;s/\n/\\n/g'
-    fi
 }
 
 download_postgres_build_assets() {
@@ -391,53 +368,6 @@ fi
 
 prepare_install_dir
 
-if [ -z "${DUNCKOPS_LICENSE_KEY:-}" ] && [ -f .env ]; then
-    existing_key="$(grep '^DUNCKOPS_LICENSE_KEY=' .env | cut -d'=' -f2- || true)"
-    if [ -n "$existing_key" ]; then
-        DUNCKOPS_LICENSE_KEY="$existing_key"
-        echo "License key encontrada no .env existente."
-    fi
-fi
-
-if [ -n "${DUNCKOPS_LICENSE_KEY:-}" ]; then
-    export DUNCKOPS_LICENSE_KEY
-fi
-
-if [ -z "${LICENSE_PUBLIC_KEY:-}" ] && [ -f .env ]; then
-    existing_public_key="$(grep '^LICENSE_PUBLIC_KEY=' .env | cut -d'=' -f2- || true)"
-    if [ -n "$existing_public_key" ]; then
-        LICENSE_PUBLIC_KEY="$existing_public_key"
-        echo "License public key encontrada no .env existente."
-    fi
-fi
-
-if [ -n "${LICENSE_PUBLIC_KEY:-}" ]; then
-    export LICENSE_PUBLIC_KEY
-fi
-
-if [ -z "${INSTALLATION_NAME:-}" ] && [ -f .env ]; then
-    existing_installation_name="$(grep '^INSTALLATION_NAME=' .env | cut -d'=' -f2- || true)"
-    if [ -n "$existing_installation_name" ]; then
-        INSTALLATION_NAME="$existing_installation_name"
-    fi
-fi
-
-INSTALLATION_NAME="${INSTALLATION_NAME:-$DEFAULT_INSTALLATION_NAME}"
-export INSTALLATION_NAME
-
-if [ -z "${LICENSE_PUBLIC_KEY:-}" ]; then
-    downloaded_public_key="$(try_download_license_public_key)"
-    if [ -n "$downloaded_public_key" ]; then
-        LICENSE_PUBLIC_KEY="$downloaded_public_key"
-        export LICENSE_PUBLIC_KEY
-        echo "License public key baixada automaticamente."
-    elif [ -n "$DEFAULT_LICENSE_PUBLIC_KEY" ]; then
-        LICENSE_PUBLIC_KEY="$DEFAULT_LICENSE_PUBLIC_KEY"
-        export LICENSE_PUBLIC_KEY
-        echo "License public key padrao aplicada pelo instalador."
-    fi
-fi
-
 echo ""
 echo "[1/5] Preparando instalacao..."
 echo "Usando imagens publicas em ghcr.io/${REGISTRY_OWNER}."
@@ -494,14 +424,6 @@ if [ ! -f .env ]; then
     set_env_value "Encryption__MasterKey" "$enc_key"
     set_env_value "Jwt__Key" "$jwt_key"
     set_env_value "DOCKER_AGENT_KEY" "$agent_key"
-    if [ -n "${DUNCKOPS_LICENSE_KEY:-}" ]; then
-        set_env_value "DUNCKOPS_LICENSE_KEY" "$DUNCKOPS_LICENSE_KEY"
-    fi
-    if [ -n "${LICENSE_PUBLIC_KEY:-}" ]; then
-        set_env_value "LICENSE_PUBLIC_KEY" "$LICENSE_PUBLIC_KEY"
-    fi
-    set_env_value "CommercialAuth__PublicKeyUrl" "$COMMERCIAL_PUBLIC_KEY_URL"
-    set_env_value "INSTALLATION_NAME" "$INSTALLATION_NAME"
 
     echo ""
     echo ".env configurado. Verifique o arquivo antes de continuar."
@@ -573,44 +495,21 @@ chmod 755 agent-release
 
 chmod 600 .env
 
-# Persisted identity wins over process environment on reinstall.
-fingerprint="$(read_env_value Installation__Fingerprint)"
-fingerprint="${fingerprint:-$(read_env_value INSTALLATION_FINGERPRINT)}"
-fingerprint="${fingerprint:-${Installation__Fingerprint:-${INSTALLATION_FINGERPRINT:-}}}"
-fingerprint="${fingerprint:-$(random_secret)}"
+# First-owner bootstrap token: generated once, persisted in .env (600) and never printed.
 setup_token="$(read_env_value Setup__Token)"
 setup_token="${setup_token:-$(read_env_value DUNCKOPS_SETUP_TOKEN)}"
 setup_token="${setup_token:-${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}}"
-if [[ ${#fingerprint} -gt 200 || -z "${fingerprint//[[:space:]]/}" || "$fingerprint" == *[$'\r\n']* ]]; then
-    echo "ERRO: fingerprint deve ter 1-200 caracteres, sem quebras de linha."
+setup_token="${setup_token:-$(random_secret)}"
+if [[ ${#setup_token} -lt 32 || -z "${setup_token//[[:space:]]/}" || "$setup_token" == *[$'\r\n']* ]]; then
+    echo "ERRO: token de setup deve ter pelo menos 32 caracteres e ser seguro para .env."
     exit 1
 fi
-if [[ -n "$setup_token" && ( ${#setup_token} -lt 32 || -z "${setup_token//[[:space:]]/}" || "$setup_token" == "$fingerprint" || "$setup_token" == *[$'\r\n']* ) ]]; then
-    echo "ERRO: token de setup deve ter pelo menos 32 caracteres, ser distinto do fingerprint e seguro para .env."
-    exit 1
-fi
-set_env_value "INSTALLATION_FINGERPRINT" "$fingerprint"
-if [ -n "$setup_token" ]; then
-    set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
-fi
-export INSTALLATION_FINGERPRINT="$fingerprint" Installation__Fingerprint="$fingerprint"
+set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
 export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
 
 if ! grep -q "^DUNCKOPS_DB_PASSWORD=" .env; then
     # Existing .env from an older release: its volume used the legacy default.
     set_env_value "DUNCKOPS_DB_PASSWORD" "${DUNCKOPS_DEFAULT_DB_PASSWORD:-$LEGACY_DB_PASSWORD}"
-fi
-
-if ! grep -q "^LICENSE_PUBLIC_KEY=." .env; then
-    set_env_value "LICENSE_PUBLIC_KEY" "$LICENSE_PUBLIC_KEY"
-fi
-
-if ! grep -q "^CommercialAuth__PublicKeyUrl=" .env; then
-    set_env_value "CommercialAuth__PublicKeyUrl" "$COMMERCIAL_PUBLIC_KEY_URL"
-fi
-
-if ! grep -q "^INSTALLATION_NAME=" .env; then
-    set_env_value "INSTALLATION_NAME" "$INSTALLATION_NAME"
 fi
 
 source scripts/install-ports.sh
@@ -674,7 +573,7 @@ echo "=============================================="
 echo "  Instalacao concluida!"
 echo "=============================================="
 echo ""
-report_install_access login
+report_install_access setup
 echo ""
 echo "Comandos uteis:"
 echo "  Status   : docker compose $COMPOSE_ARGS ps"
@@ -683,8 +582,9 @@ echo "  Atualizar: cd $INSTALL_DIR && ./scripts/update.sh"
 echo "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <versao>"
 echo ""
 echo "Proximos passos:"
-echo "  1. Abra /login somente pelo dominio HTTPS ou localhost com tunel acima."
-echo "  2. Primeiro acesso: entre com Owner da empresa na conta DunckOps comercial"
-echo "     Informe sua chave de licenca, se tiver uma; sem chave, o fluxo comercial configura licenca gratuita"
-echo "  3. Depois abra /dashboard pelo mesmo acesso seguro."
+echo "  1. Abra /setup somente pelo dominio HTTPS ou localhost com tunel acima."
+echo "  2. Primeiro acesso: crie a empresa e o Owner informando o token de instalacao:"
+echo "     DUNCKOPS_SETUP_TOKEN no arquivo $INSTALL_DIR/.env (permissao 600)."
+echo "     Leia com: sudo grep '^DUNCKOPS_SETUP_TOKEN=' $INSTALL_DIR/.env"
+echo "  3. Depois entre em /login com o e-mail e a senha do Owner."
 echo ""
