@@ -1,4 +1,4 @@
 {
-  "version": "0.1.189",
-  "releaseNotes": "apaga os dumps lógicos ao excluir o banco com o conteúdo do storage"
+  "version": "0.1.190",
+  "releaseNotes": "Maintenance release."
 }
