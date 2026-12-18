@@ -1,4 +1,4 @@
 {
-  "version": "0.1.188",
-  "releaseNotes": "remove o MinIO embutido das instalações novas e adiciona link de apoio no painel; envia input à VM dentro do comando; ativa o apoio via GitHub Sponsors; seção 100% open source e destaque no topo; inclui as imagens Open Graph PNG na publicação; apps/site passa a ser a landing de get.dunckops.com; forks publicam o agente remoto no próprio registry e com chave própria; publicação do site em gh-pages sem GitHub Actions"
+  "version": "0.1.189",
+  "releaseNotes": "apaga os dumps lógicos ao excluir o banco com o conteúdo do storage"
 }
