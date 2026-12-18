@@ -282,6 +282,7 @@ command -v curl >/dev/null 2>&1 || { echo "ERRO: instale curl para validar pront
 download_file "scripts/install-ports.sh" "scripts/install-ports.sh.new"
 mv "scripts/install-ports.sh.new" "scripts/install-ports.sh"
 source "scripts/install-ports.sh"
+configure_bundled_minio_profile
 port_environment="$(docker compose $COMPOSE_ARGS config --environment)"
 for port_key in WEB_PORT API_PORT LOCAL_MINIO_API_PORT LOCAL_MINIO_CONSOLE_PORT; do
     port_value="$(printf '%s\n' "$port_environment" | sed -n "s/^${port_key}=//p")"

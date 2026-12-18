@@ -56,10 +56,34 @@ detect_install_access_host() {
     fi
 }
 
+# The bundled MinIO only exists on installations created before it became optional: their .env keeps its credentials.
+# New installations store backups on the local disk volume (/backups) or on the operator's own S3/MinIO.
+install_bundled_minio() {
+    [ -f .env ] && grep -Eq '^[[:space:]]*LOCAL_MINIO_ACCESS_KEY[[:space:]]*=[[:space:]]*[^[:space:]#]' .env
+}
+
+# Compose profiles for `up`: the bundled MinIO keeps running where it already exists.
+install_profiles() {
+    if install_bundled_minio; then echo minio; fi
+}
+
+# Persist the profile so a plain `docker compose up` on an existing installation keeps its MinIO too.
+configure_bundled_minio_profile() {
+    install_bundled_minio || return 0
+    local current
+    current="$(sed -n 's/^COMPOSE_PROFILES=//p' .env | tail -n 1)"
+    case ",$current," in *,minio,*) return 0 ;; esac
+    sed -i '/^COMPOSE_PROFILES=/d' .env
+    printf 'COMPOSE_PROFILES=%s\n' "${current:+$current,}minio" >> .env
+}
+
 configure_install_ports() {
     command -v curl >/dev/null 2>&1 || { echo "ERRO: instale curl para validar prontidao HTTP local antes de iniciar servicos."; return 1; }
-    local keys=(WEB_PORT API_PORT LOCAL_MINIO_API_PORT LOCAL_MINIO_CONSOLE_PORT)
-    local defaults=(9000 9100 127.0.0.1:9002 127.0.0.1:9001) services=(web api minio minio) targets=(80 8080 9000 9001)
+    local keys=(WEB_PORT API_PORT) defaults=(9000 9100) services=(web api) targets=(80 8080)
+    if install_bundled_minio; then
+        keys+=(LOCAL_MINIO_API_PORT LOCAL_MINIO_CONSOLE_PORT); defaults+=(127.0.0.1:9002 127.0.0.1:9001)
+        services+=(minio minio); targets+=(9000 9001)
+    fi
     local -a values hosts ports explicit order
     local environment project sockets sockets_v6 rows="" id key value i j candidate busy host port target service directory owner socket endpoint own hint
     environment="$(install_compose config --environment)" || return 1
@@ -161,6 +185,7 @@ configure_install_ports() {
 
 configure_install_minio_endpoint() {
     local endpoint generated
+    install_bundled_minio || return 0
     endpoint="$(printf '%s\n' "$1" | sed -n 's/^LOCAL_MINIO_EXTERNAL_ENDPOINT=//p')"
     generated="$(printf '%s\n' "$1" | sed -n 's/^DUNCKOPS_INSTALL_MINIO_ENDPOINT=//p')"
     if [ -z "$endpoint" ] || { [ -n "$generated" ] && [ "$endpoint" = "$generated" ]; }; then
@@ -213,7 +238,11 @@ report_install_access() {
     install_local_endpoint "$WEB_PORT" || return 1
     web_port="$BIND_PORT"
     echo "Web verificada nesta VPS: $LOCAL_ENDPOINT (diagnostico local, nao login remoto)."
-    echo "Bindings: Web=$WEB_PORT API=$API_PORT MinIO=$LOCAL_MINIO_API_PORT console=$LOCAL_MINIO_CONSOLE_PORT"
+    if install_bundled_minio; then
+        echo "Bindings: Web=$WEB_PORT API=$API_PORT MinIO=$LOCAL_MINIO_API_PORT console=$LOCAL_MINIO_CONSOLE_PORT"
+    else
+        echo "Bindings: Web=$WEB_PORT API=$API_PORT"
+    fi
     echo "Acesso com credenciais: use dominio HTTPS no proxy existente do Coolify, apontando para binding Web alcancavel pelo proxy."
     echo "Alternativa: na SUA maquina, edite usuario, host e porta SSH conforme acesso administrativo real:"
     echo "  SSH_USER='usuario'; SSH_HOST='host-ou-dns-da-vps'; SSH_PORT='22'"

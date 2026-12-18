@@ -409,8 +409,6 @@ if [ ! -f .env ]; then
     echo "Gerando secrets locais no arquivo .env:"
     echo ""
 
-    minio_access_key="dunckops$(random_secret | cut -c 1-16)"
-    minio_secret_key="$(random_secret)"
     enc_key="$(random_secret)"
     jwt_key="$(random_secret)"
     agent_key="$(random_secret)"
@@ -419,8 +417,6 @@ if [ ! -f .env ]; then
     echo "Aplicando valores no .env..."
 
     set_env_value "DUNCKOPS_DB_PASSWORD" "$(new_db_password)"
-    set_env_value "LOCAL_MINIO_ACCESS_KEY" "$minio_access_key"
-    set_env_value "LOCAL_MINIO_SECRET_KEY" "$minio_secret_key"
     set_env_value "Encryption__MasterKey" "$enc_key"
     set_env_value "Jwt__Key" "$jwt_key"
     set_env_value "DOCKER_AGENT_KEY" "$agent_key"
@@ -513,6 +509,7 @@ if ! grep -q "^DUNCKOPS_DB_PASSWORD=" .env; then
 fi
 
 source scripts/install-ports.sh
+configure_bundled_minio_profile
 detect_install_access_host online
 configure_install_ports
 
@@ -559,7 +556,7 @@ configure_backup_nfs() {
 
 configure_backup_nfs
 docker rm -f dunckops-release-updater >/dev/null 2>&1 || true
-COMPOSE_PROFILES= docker compose $COMPOSE_ARGS up -d
+COMPOSE_PROFILES="$(install_profiles)" docker compose $COMPOSE_ARGS up -d
 
 echo ""
 echo ""

@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "DunckOps agora é open source (Apache-2.0): sem licença, planos ou cotas; todos os recursos liberados em toda instalação. Primeiro acesso via /setup com o token do instalador. Bundle offline publicado na GitHub Release.",
-  "version": "0.1.187"
+  "version": "0.1.188",
+  "releaseNotes": "remove o MinIO embutido das instalações novas e adiciona link de apoio no painel; envia input à VM dentro do comando; ativa o apoio via GitHub Sponsors; seção 100% open source e destaque no topo; inclui as imagens Open Graph PNG na publicação; apps/site passa a ser a landing de get.dunckops.com; forks publicam o agente remoto no próprio registry e com chave própria; publicação do site em gh-pages sem GitHub Actions"
 }

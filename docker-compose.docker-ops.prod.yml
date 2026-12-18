@@ -10,10 +10,6 @@ services:
     depends_on:
       dunckops-db:
         condition: service_healthy
-      minio:
-        condition: service_started
-      minio-init:
-        condition: service_completed_successfully
       backups-init:
         condition: service_completed_successfully
       docker-agent:

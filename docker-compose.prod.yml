@@ -20,13 +20,16 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Bundled MinIO: only on installations created before it became optional (COMPOSE_PROFILES=minio in .env).
+  # New installations keep backups on the local disk volume or on the operator's own S3/MinIO.
   minio:
+    profiles: ["minio"]
     container_name: dunckops-minio
     image: ${DUNCKOPS_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:4692462f35d97d7e82c30371d82f057703c5d9489bcae726010594c812f2d285}
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:?LOCAL_MINIO_ACCESS_KEY is required}
-      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:?LOCAL_MINIO_SECRET_KEY is required}
+      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:-}
+      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:-}
     volumes:
       - dunckops-minio-data:/data
     ports:
@@ -37,14 +40,15 @@ services:
     restart: unless-stopped
 
   minio-init:
+    profiles: ["minio"]
     container_name: dunckops-minio-init
     image: ${DUNCKOPS_MINIO_CLIENT_IMAGE:-cgr.dev/chainguard/minio-client@sha256:a552f9a01603b3db647712ae056e8bb4c04800365707f5bd4abffa05c9e4198e}
     depends_on:
       minio:
         condition: service_started
     environment:
-      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:?LOCAL_MINIO_ACCESS_KEY is required}
-      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:?LOCAL_MINIO_SECRET_KEY is required}
+      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:-}
+      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:-}
       LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
     entrypoint: >
       /bin/sh -c "
@@ -88,8 +92,8 @@ services:
       LOCAL_MINIO_ENDPOINT: http://minio:9000
       LOCAL_MINIO_EXTERNAL_ENDPOINT: ${LOCAL_MINIO_EXTERNAL_ENDPOINT:-http://localhost:${LOCAL_MINIO_API_PORT:-9002}}
       LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
-      LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:?LOCAL_MINIO_ACCESS_KEY is required}
-      LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:?LOCAL_MINIO_SECRET_KEY is required}
+      LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:-}
+      LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:-}
       DOCKER_ALLOW_ANY_CONTAINER: ${DOCKER_ALLOW_ANY_CONTAINER:-false}
       DOCKER_AGENT_URL: ${DOCKER_AGENT_URL:-http://docker-agent:8080}
       DOCKER_AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
@@ -104,6 +108,7 @@ services:
       ENGINE_PROVISIONING_API_SHARED_NETWORK: ${ENGINE_PROVISIONING_API_SHARED_NETWORK:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:9000}
       Setup__Token: ${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}
+      DUNCKOPS_HIDE_SUPPORT_LINKS: ${DUNCKOPS_HIDE_SUPPORT_LINKS:-false}
       AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-/etc/dunckops/agent-release/envelope.json}
       AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
       AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-true}
@@ -129,10 +134,6 @@ services:
     depends_on:
       dunckops-db:
         condition: service_healthy
-      minio:
-        condition: service_started
-      minio-init:
-        condition: service_completed_successfully
       backups-init:
         condition: service_completed_successfully
 
@@ -155,8 +156,8 @@ services:
       LOCAL_ENVIRONMENT_ENABLED: "true"
       LOCAL_MINIO_ENDPOINT: http://minio:9000
       LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
-      LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:?LOCAL_MINIO_ACCESS_KEY is required}
-      LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:?LOCAL_MINIO_SECRET_KEY is required}
+      LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:-}
+      LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:-}
       AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-/etc/dunckops/agent-release/envelope.json}
       AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
       AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-true}
