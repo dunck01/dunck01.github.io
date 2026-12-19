@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "instalação mais enxuta (~1,0 GB em vez de ~1,6 GB)",
-  "version": "0.1.193"
+  "releaseNotes": "instalador funciona como usuário comum, sem precisar de sudo manual",
+  "version": "0.1.194"
 }

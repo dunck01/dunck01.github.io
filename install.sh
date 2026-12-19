@@ -3,6 +3,29 @@ set +x
 set -euo pipefail
 umask 077
 
+# The installer writes to /opt and manages Docker: run it as root. `curl ... | bash` from a regular user re-runs
+# itself through sudo (from the file it was started from, or downloaded again when it came through a pipe),
+# keeping the operator's DUNCKOPS_* overrides.
+if [ "$(id -u)" -ne 0 ]; then
+    if ! command -v sudo > /dev/null 2>&1; then
+        echo "ERRO: rode o instalador como root (ex.: su -c 'curl -fsSL https://get.dunckops.com/install.sh | bash')."
+        exit 1
+    fi
+    echo "Reexecutando o instalador como root (sudo)..."
+    self="${BASH_SOURCE[0]:-}"
+    if [ -z "$self" ] || [ ! -f "$self" ]; then
+        self="$(mktemp)"
+        curl -fsSL "${DUNCKOPS_BASE_URL:-https://get.dunckops.com}/install.sh" -o "$self"
+    fi
+    keep_env=()
+    for name in $(compgen -e); do
+        case "$name" in
+            DUNCKOPS_*|REGISTRY_OWNER|INSTALL_ACCESS_HOST|Setup__Token|WEB_PORT|API_PORT) keep_env+=("$name=${!name}") ;;
+        esac
+    done
+    exec sudo env "${keep_env[@]}" bash "$self" "$@"
+fi
+
 echo "=============================================="
 echo "  DunckOps Platform - Instalador de Producao"
 echo "=============================================="
