@@ -232,27 +232,39 @@ wait_install_ready() {
 }
 
 report_install_access() {
-    local path="${1:-login}" web_port
+    local path="${1:-login}" web_port web_host api_endpoint base link installed=false
     install_local_endpoint "$API_PORT" || return 1
-    echo "API verificada nesta VPS: $LOCAL_ENDPOINT/health (diagnostico local)."
-    install_local_endpoint "$WEB_PORT" || return 1
+    api_endpoint="$LOCAL_ENDPOINT"
+    parse_install_binding "$WEB_PORT" || return 1
     web_port="$BIND_PORT"
-    echo "Web verificada nesta VPS: $LOCAL_ENDPOINT (diagnostico local, nao login remoto)."
-    if install_bundled_minio; then
-        echo "Bindings: Web=$WEB_PORT API=$API_PORT MinIO=$LOCAL_MINIO_API_PORT console=$LOCAL_MINIO_CONSOLE_PORT"
-    else
-        echo "Bindings: Web=$WEB_PORT API=$API_PORT"
+    case "$BIND_HOST" in
+        0.0.0.0|::) web_host="${INSTALL_ACCESS_HOST:-IP-DA-VPS}" ;;
+        127.*|::1) web_host="" ;;
+        *:*) web_host="[$BIND_HOST]" ;;
+        *) web_host="$BIND_HOST" ;;
+    esac
+    if curl -q --noproxy '*' -fs --connect-timeout 2 --max-time 5 "$api_endpoint/api/v1/setup/status" 2> /dev/null | grep -q '"installed":true'; then
+        installed=true
     fi
-    echo "Acesso com credenciais: use dominio HTTPS no proxy existente do Coolify, apontando para binding Web alcancavel pelo proxy."
-    echo "Alternativa: na SUA maquina, edite usuario, host e porta SSH conforme acesso administrativo real:"
-    echo "  SSH_USER='usuario'; SSH_HOST='host-ou-dns-da-vps'; SSH_PORT='22'"
-    printf '  ssh -N -o ExitOnForwardFailure=yes -L %q -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"\n' "127.0.0.1:$web_port:$BIND_HOST:$web_port"
-    echo "Com tunel ativo, abra http://localhost:$web_port/$path; porta local deve estar livre."
-    echo "Nunca envie senha ou token de setup por HTTP publico."
-    if [ -n "${INSTALL_ACCESS_HOST:-}" ]; then
-        echo "Diagnostico remoto: $INSTALL_ACCESS_LABEL = $INSTALL_ACCESS_HOST; Web publicada em $WEB_PORT."
-        echo "Nao garante alcance externo, NAT/firewall ou compatibilidade com binding restrito; nao use para credenciais."
+    if [ -n "$web_host" ]; then base="http://$web_host:$web_port"; else base="http://localhost:$web_port"; fi
+    if [ "$path" = setup ] && [ "$installed" = false ] && [ -n "${DUNCKOPS_SETUP_TOKEN:-}" ]; then
+        # The token travels after '#': browsers never send it to the server or to proxy logs. It stops working
+        # once the first administrator exists.
+        link="$base/setup#token=$DUNCKOPS_SETUP_TOKEN"
+        echo "Abra no navegador para criar sua conta de administrador:"
     else
-        echo "Endereco remoto nao detectado; use host/DNS administrativo conhecido."
+        link="$base/login"
+        echo "Abra no navegador para entrar:"
+    fi
+    echo ""
+    echo "  $link"
+    echo ""
+    if [ -z "$web_host" ]; then
+        echo "O painel escuta apenas nesta VPS ($BIND_HOST:$web_port). Na SUA maquina, abra um tunel SSH e use o link acima:"
+        printf '  ssh -N -L %q usuario@host-da-vps\n' "$web_port:$BIND_HOST:$web_port"
+    else
+        [ "$web_host" != IP-DA-VPS ] || echo "Troque IP-DA-VPS pelo endereco desta VPS."
+        echo "Nao abre? Libere a porta $web_port no firewall da VPS/provedor."
+        echo "Para uso continuo, coloque um dominio com HTTPS (proxy reverso) na frente da porta $web_port."
     fi
 }
