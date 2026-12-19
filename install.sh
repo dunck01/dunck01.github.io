@@ -343,6 +343,36 @@ package_manager_is_busy() {
     return 1
 }
 
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+# Only for a Docker Engine this installer just installed (no images yet, no daemon.json of the operator):
+# - the classic overlay2 store keeps each image once; the containerd image store (default since Docker 29)
+#   also keeps a compressed copy of every layer (~300 MB more for the platform images);
+# - the downloaded .deb/.rpm packages are no longer needed (~200 MB).
+# Errors here never stop the installation: Docker keeps working with its defaults.
+configure_new_docker_storage() {
+    if [ ! -e /etc/docker/daemon.json ] && [ -z "$(docker images -q 2>/dev/null || as_root docker images -q 2>/dev/null)" ]; then
+        if as_root mkdir -p /etc/docker \
+            && printf '{\n  "features": {\n    "containerd-snapshotter": false\n  }\n}\n' | as_root tee /etc/docker/daemon.json > /dev/null \
+            && as_root systemctl restart docker; then
+            echo "Docker configurado para guardar cada imagem uma unica vez (overlay2)."
+        else
+            echo "Aviso: nao foi possivel ajustar o armazenamento do Docker; seguindo com o padrao."
+            as_root rm -f /etc/docker/daemon.json 2>/dev/null || true
+            as_root systemctl restart docker 2>/dev/null || true
+        fi
+    fi
+    if command -v apt-get &> /dev/null; then
+        as_root apt-get clean 2>/dev/null || true
+    elif command -v dnf &> /dev/null; then
+        as_root dnf clean packages 2>/dev/null || true
+    elif command -v yum &> /dev/null; then
+        as_root yum clean packages 2>/dev/null || true
+    fi
+}
+
 if ! command -v docker &> /dev/null; then
     echo "Docker nao encontrado. Instalando..."
     echo ""
@@ -355,6 +385,7 @@ if ! command -v docker &> /dev/null; then
     fi
 
     curl -fsSL https://get.docker.com | sh
+    configure_new_docker_storage
     echo ""
     echo "Docker instalado com sucesso."
 fi
@@ -505,6 +536,13 @@ if [[ -n "${setup_token//[[:space:]]/}" ]]; then
     export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
 else
     unset DUNCKOPS_SETUP_TOKEN Setup__Token
+fi
+
+# New installations run the control database on the slim control-db image (PostgreSQL 17 without the JIT).
+# An existing control database volume keeps the image it was created with (postgres:17-alpine).
+if [ "$INSTALL_FRESH" = true ] && [ -z "$(read_env_value DUNCKOPS_CONTROL_DB_IMAGE)" ] \
+    && ! docker volume ls -q 2>/dev/null | grep -q 'dunckops-db-data$'; then
+    set_env_value "DUNCKOPS_CONTROL_DB_IMAGE" "ghcr.io/${REGISTRY_OWNER}/dunckops-control-db:${DUNCKOPS_VERSION}"
 fi
 
 if ! grep -q "^DUNCKOPS_DB_PASSWORD=" .env; then

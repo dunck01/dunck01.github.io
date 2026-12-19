@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "primeiro acesso sem token de instalação",
-  "version": "0.1.192"
+  "releaseNotes": "instalação mais enxuta (~1,0 GB em vez de ~1,6 GB)",
+  "version": "0.1.193"
 }

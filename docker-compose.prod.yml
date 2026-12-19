@@ -4,7 +4,9 @@ x-release: ${DUNCKOPS_VERSION:?Set DUNCKOPS_VERSION to an actual published X.Y.Z
 services:
   dunckops-db:
     container_name: dunckops-postgres
-    image: postgres:17-alpine
+    # New installations use the slim control-db image (postgres:17-alpine without the JIT); installations created
+    # before it keep postgres:17-alpine. Same PostgreSQL 17 binaries and data format either way.
+    image: ${DUNCKOPS_CONTROL_DB_IMAGE:-postgres:17-alpine}
     environment:
       POSTGRES_DB: ${DUNCKOPS_DB_NAME:-pitr}
       POSTGRES_USER: ${DUNCKOPS_DB_USER:-pitr}
@@ -63,7 +65,7 @@ services:
   backups-init:
     container_name: dunckops-backups-init
     # Same image as dunckops-db (already present offline); a platform image here would break update.sh image pinning.
-    image: postgres:17-alpine
+    image: ${DUNCKOPS_CONTROL_DB_IMAGE:-postgres:17-alpine}
     # API/worker run as uid 1001 and write "Local disk / NAS" objects; native engine runtimes (MongoDB/Cassandra)
     # run as 0:0 with CapDrop ALL (no CAP_DAC_OVERRIDE), so root must own /backups with group 1001 write (0775).
     # Only the top directory changes owner; root-squashed NFS keeps its owner (the installer already checked writes).
