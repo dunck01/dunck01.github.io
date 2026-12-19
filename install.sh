@@ -491,17 +491,21 @@ chmod 755 agent-release
 
 chmod 600 .env
 
-# First-owner bootstrap token: generated once, persisted in .env (600) and never printed.
+# Optional first-owner token: kept only when the operator set one (DUNCKOPS_SETUP_TOKEN). Without it, whoever opens
+# /setup first creates the administrator, so the installer tells the operator to do it right away.
 setup_token="$(read_env_value Setup__Token)"
 setup_token="${setup_token:-$(read_env_value DUNCKOPS_SETUP_TOKEN)}"
 setup_token="${setup_token:-${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}}"
-setup_token="${setup_token:-$(random_secret)}"
-if [[ ${#setup_token} -lt 32 || -z "${setup_token//[[:space:]]/}" || "$setup_token" == *[$'\r\n']* ]]; then
-    echo "ERRO: token de setup deve ter pelo menos 32 caracteres e ser seguro para .env."
-    exit 1
+if [[ -n "${setup_token//[[:space:]]/}" ]]; then
+    if [[ ${#setup_token} -lt 32 || "$setup_token" == *[$'\r\n']* ]]; then
+        echo "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para .env (ou ficar vazio)."
+        exit 1
+    fi
+    set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
+    export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
+else
+    unset DUNCKOPS_SETUP_TOKEN Setup__Token
 fi
-set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
-export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
 
 if ! grep -q "^DUNCKOPS_DB_PASSWORD=" .env; then
     # Existing .env from an older release: its volume used the legacy default.

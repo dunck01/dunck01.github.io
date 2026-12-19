@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "simplifica o primeiro acesso com link pronto e conta de administrador",
-  "version": "0.1.191"
+  "releaseNotes": "primeiro acesso sem token de instalação",
+  "version": "0.1.192"
 }

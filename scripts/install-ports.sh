@@ -247,11 +247,11 @@ report_install_access() {
         installed=true
     fi
     if [ -n "$web_host" ]; then base="http://$web_host:$web_port"; else base="http://localhost:$web_port"; fi
-    if [ "$path" = setup ] && [ "$installed" = false ] && [ -n "${DUNCKOPS_SETUP_TOKEN:-}" ]; then
-        # The token travels after '#': browsers never send it to the server or to proxy logs. It stops working
-        # once the first administrator exists.
-        link="$base/setup#token=$DUNCKOPS_SETUP_TOKEN"
-        echo "Abra no navegador para criar sua conta de administrador:"
+    if [ "$path" = setup ] && [ "$installed" = false ]; then
+        link="$base/setup"
+        # Optional operator token: it travels after '#', so browsers never send it to the server or proxy logs.
+        [ -z "${DUNCKOPS_SETUP_TOKEN:-}" ] || link="$link#token=$DUNCKOPS_SETUP_TOKEN"
+        echo "Abra no navegador e crie sua conta de administrador agora:"
     else
         link="$base/login"
         echo "Abra no navegador para entrar:"
@@ -259,6 +259,9 @@ report_install_access() {
     echo ""
     echo "  $link"
     echo ""
+    if [ "$path" = setup ] && [ "$installed" = false ] && [ -z "${DUNCKOPS_SETUP_TOKEN:-}" ]; then
+        echo "Ate a primeira conta existir, quem abrir este endereco pode cria-la. Crie a sua antes de divulgar o endereco."
+    fi
     if [ -z "$web_host" ]; then
         echo "O painel escuta apenas nesta VPS ($BIND_HOST:$web_port). Na SUA maquina, abra um tunel SSH e use o link acima:"
         printf '  ssh -N -L %q usuario@host-da-vps\n' "$web_port:$BIND_HOST:$web_port"
