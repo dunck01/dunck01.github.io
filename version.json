@@ -1,4 +1,4 @@
 {
-  "version": "0.1.203",
-  "releaseNotes": "uma só conexão do banco, com o endereço pela internet quando aberto"
+  "version": "1.0.0",
+  "releaseNotes": "Maintenance release."
 }
