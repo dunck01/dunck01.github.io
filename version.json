@@ -1,4 +1,4 @@
 {
-  "version": "0.1.202",
-  "releaseNotes": "imagens MySQL conferem o XtraBackup 8.4.0-8; atualiza dependências revisadas do Dependabot"
+  "version": "0.1.203",
+  "releaseNotes": "uma só conexão do banco, com o endereço pela internet quando aberto"
 }
