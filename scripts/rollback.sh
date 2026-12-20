@@ -10,19 +10,26 @@ fi
 
 cd "$PROJECT_DIR"
 
+# Messages in pt-BR or English: DUNCKOPS_LANG, else the language the installer saved in .env, else the system locale.
+DK_LANG="${DUNCKOPS_LANG:-}"
+[ -n "$DK_LANG" ] || DK_LANG="$(sed -n 's/^DUNCKOPS_LANG=//p' .env 2> /dev/null | tail -n 1 || true)"
+case "${DK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in pt*|PT*) DK_LANG=pt-BR ;; *) DK_LANG=en ;; esac
+L() { if [ "$DK_LANG" = pt-BR ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+msg() { L "$1" "$2"; printf '\n'; }
+
 VERSION="${1:-}"
 
 if [ -z "$VERSION" ]; then
-    echo "Usage: ./rollback.sh <version>"
-    echo "Example: ./rollback.sh v1.0.0"
+    msg "Uso: ./rollback.sh <versao>" "Usage: ./rollback.sh <version>"
+    msg "Exemplo: ./rollback.sh v1.0.0" "Example: ./rollback.sh v1.0.0"
     exit 1
 fi
 
-echo "=== DunckOps Platform Rollback to $VERSION ==="
+msg "=== DunckOps Platform: voltando para $VERSION ===" "=== DunckOps Platform Rollback to $VERSION ==="
 echo ""
 
 if [ ! -f .env ]; then
-    echo "ERROR: .env file not found."
+    msg "ERRO: arquivo .env não encontrado." "ERROR: .env file not found."
     exit 1
 fi
 
@@ -34,18 +41,18 @@ if [ -f "$DOCKER_OPS_FILE" ]; then
     COMPOSE_ARGS="$COMPOSE_ARGS -f $DOCKER_OPS_FILE"
 fi
 
-echo "Stopping current services..."
+msg "Parando os serviços atuais..." "Stopping current services..."
 docker compose $COMPOSE_ARGS down
 
-echo "Setting version to $VERSION..."
+msg "Definindo a versão $VERSION..." "Setting version to $VERSION..."
 export DUNCKOPS_VERSION="$VERSION"
 
-echo "Starting services with $VERSION..."
+msg "Iniciando os serviços com $VERSION..." "Starting services with $VERSION..."
 docker compose $COMPOSE_ARGS up -d
 
 echo ""
-echo "=== Rollback Complete ==="
+msg "=== Rollback concluído ===" "=== Rollback Complete ==="
 echo ""
-echo "Check status: docker compose $COMPOSE_ARGS ps"
-echo "View logs:    docker compose $COMPOSE_ARGS logs -f"
+msg "Status: docker compose $COMPOSE_ARGS ps" "Check status: docker compose $COMPOSE_ARGS ps"
+msg "Logs:   docker compose $COMPOSE_ARGS logs -f" "View logs:    docker compose $COMPOSE_ARGS logs -f"
 echo ""

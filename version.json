@@ -1,4 +1,4 @@
 {
-  "version": "0.1.196",
-  "releaseNotes": "recuperação de senha pelo servidor (dunckops reset-password)"
+  "releaseNotes": "instalador em pt-BR ou inglês e portas padrão 8585/8586",
+  "version": "0.1.197"
 }

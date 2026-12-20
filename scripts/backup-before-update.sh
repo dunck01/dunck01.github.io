@@ -13,7 +13,14 @@ fi
 
 cd "$PROJECT_DIR"
 
-echo "=== DunckOps Platform Pre-Update Backup ==="
+# Messages in pt-BR or English: DUNCKOPS_LANG, else the language the installer saved in .env, else the system locale.
+DK_LANG="${DUNCKOPS_LANG:-}"
+[ -n "$DK_LANG" ] || DK_LANG="$(sed -n 's/^DUNCKOPS_LANG=//p' .env 2> /dev/null | tail -n 1 || true)"
+case "${DK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in pt*|PT*) DK_LANG=pt-BR ;; *) DK_LANG=en ;; esac
+L() { if [ "$DK_LANG" = pt-BR ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+msg() { L "$1" "$2"; printf '\n'; }
+
+msg "=== DunckOps Platform: backup antes da atualização ===" "=== DunckOps Platform Pre-Update Backup ==="
 echo ""
 
 BACKUP_DIR="./backups/pre-update-$(date +%Y%m%d-%H%M%S)"
@@ -27,26 +34,26 @@ if [ -f "$DOCKER_OPS_FILE" ]; then
     COMPOSE_ARGS="$COMPOSE_ARGS -f $DOCKER_OPS_FILE"
 fi
 
-echo "Backing up .env..."
+msg "Copiando o .env..." "Backing up .env..."
 if [ -f .env ]; then
     cp .env "$BACKUP_DIR/.env.backup"
-    echo "Env backup: $BACKUP_DIR/.env.backup"
+    msg "Cópia do .env: $BACKUP_DIR/.env.backup" "Env backup: $BACKUP_DIR/.env.backup"
 fi
 
-echo "Backing up docker volumes..."
+msg "Copiando os volumes Docker..." "Backing up docker volumes..."
 docker volume inspect dunckops-local-backups >/dev/null
 docker run --rm \
     -v dunckops-local-backups:/source:ro \
     -v "$(pwd)/$BACKUP_DIR":/backup \
     alpine tar czf /backup/volumes.tar.gz -C /source .
 
-echo "Backing up the control-plane PostgreSQL database..."
+msg "Copiando o banco PostgreSQL de controle..." "Backing up the control-plane PostgreSQL database..."
 docker compose $COMPOSE_ARGS exec -T dunckops-db sh -c \
     'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-acl' \
     > "$BACKUP_DIR/control-plane.dump"
 
 if [ ! -s "$BACKUP_DIR/control-plane.dump" ]; then
-    echo "ERROR: control-plane dump is empty."
+    msg "ERRO: o dump do banco de controle está vazio." "ERROR: control-plane dump is empty."
     exit 1
 fi
 
@@ -54,13 +61,13 @@ sha256sum "$BACKUP_DIR/control-plane.dump" "$BACKUP_DIR/volumes.tar.gz" > "$BACK
 sha256sum --check "$BACKUP_DIR/SHA256SUMS"
 
 echo ""
-echo "=== Backup Complete ==="
+msg "=== Backup concluído ===" "=== Backup Complete ==="
 echo ""
-echo "Backup location: $BACKUP_DIR"
+msg "Local do backup: $BACKUP_DIR" "Backup location: $BACKUP_DIR"
 echo ""
-echo "Contents:"
+msg "Conteúdo:" "Contents:"
 ls -lh "$BACKUP_DIR"
 echo ""
-echo "Control-plane database and local backup volume were captured with SHA-256 evidence."
-echo "You can now safely run: cd $PROJECT_DIR && ./scripts/update.sh"
+msg "O banco de controle e o volume de backups locais foram copiados com evidência SHA-256." "Control-plane database and local backup volume were captured with SHA-256 evidence."
+msg "Agora você pode rodar com segurança: cd $PROJECT_DIR && ./scripts/update.sh" "You can now safely run: cd $PROJECT_DIR && ./scripts/update.sh"
 echo ""

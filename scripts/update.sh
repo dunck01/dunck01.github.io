@@ -14,7 +14,14 @@ fi
 
 cd "$PROJECT_DIR"
 
-mkdir .platform-update-lock 2>/dev/null || { echo 'ERROR: another update or interrupted update requires operator inspection.'; exit 1; }
+# Messages in pt-BR or English: DUNCKOPS_LANG, else the language the installer saved in .env, else the system locale.
+DK_LANG="${DUNCKOPS_LANG:-}"
+[ -n "$DK_LANG" ] || DK_LANG="$(sed -n 's/^DUNCKOPS_LANG=//p' .env 2> /dev/null | tail -n 1 || true)"
+case "${DK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in pt*|PT*) DK_LANG=pt-BR ;; *) DK_LANG=en ;; esac
+L() { if [ "$DK_LANG" = pt-BR ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+msg() { L "$1" "$2"; printf '\n'; }
+
+mkdir .platform-update-lock 2>/dev/null || { msg 'ERRO: outra atualização está em andamento, ou uma atualização interrompida precisa ser verificada (pasta .platform-update-lock).' 'ERROR: another update is running, or an interrupted update needs to be checked (.platform-update-lock folder).'; exit 1; }
 restarting=false
 saved_config="$(mktemp -d .platform-update.XXXXXX)"
 update_cleanup() {
@@ -37,7 +44,7 @@ for file in .env docker-compose.prod.yml docker-compose.docker-ops.prod.yml; do
     [ ! -f "$file" ] || cp -p "$file" "$saved_config/$file"
 done
 
-echo "=== DunckOps Platform Update ==="
+msg "=== DunckOps Platform: atualização ===" "=== DunckOps Platform Update ==="
 echo ""
 
 if [ -z "${UPDATE_STATUS_FILE:-}" ]; then
@@ -45,8 +52,8 @@ if [ -z "${UPDATE_STATUS_FILE:-}" ]; then
 fi
 
 if [ ! -f .env ]; then
-    echo "ERROR: .env file not found."
-    echo "Run install.sh first."
+    msg "ERRO: arquivo .env não encontrado." "ERROR: .env file not found."
+    msg "Rode o install.sh primeiro." "Run install.sh first."
     exit 1
 fi
 
@@ -61,9 +68,9 @@ if [ "$#" -eq 2 ] && [ "$1" = --version ]; then
 elif [ "$#" -eq 0 ]; then
     TARGET_VERSION="$(curl --proto '=https' --tlsv1.2 -fsS --max-time 20 https://get.dunckops.com/version.json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p')"
 else
-    echo 'Usage: update.sh [--version X.Y.Z]'; exit 1
+    msg 'Uso: update.sh [--version X.Y.Z]' 'Usage: update.sh [--version X.Y.Z]'; exit 1
 fi
-[[ "$TARGET_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'ERROR: invalid release version.'; exit 1; }
+[[ "$TARGET_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { msg 'ERRO: versão inválida.' 'ERROR: invalid release version.'; exit 1; }
 BASE_URL="https://get.dunckops.com/releases/v${TARGET_VERSION}"
 update_state() {
     [ -n "${UPDATE_STATUS_FILE:-}" ] || return 0
@@ -84,7 +91,7 @@ platform_image() {
     image="$(docker compose $COMPOSE_ARGS config --images "$service" |
         grep -E '^ghcr\.io/[A-Za-z0-9_.-]+/dunckops-'"$service"':[0-9]+[.][0-9]+[.][0-9]+$' | sort -u)" || return 1
     if [ -z "$image" ] || [[ "$image" == *$'\n'* ]]; then
-        echo 'ERROR: expected exactly one pinned platform service image.' >&2
+        msg 'ERRO: era esperada exatamente uma imagem fixada do serviço.' 'ERROR: expected exactly one pinned platform service image.' >&2
         return 1
     fi
     printf '%s\n' "$image"
@@ -96,13 +103,13 @@ pull_managed_images() {
     local release_version
     release_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
     if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        echo "ERRO: DUNCKOPS_VERSION exige release X.Y.Z publicada; nunca latest. Nenhum pull ou restart executado."
+        msg "ERRO: DUNCKOPS_VERSION exige uma release X.Y.Z publicada, nunca latest. Nenhum download ou reinício foi feito." "ERROR: DUNCKOPS_VERSION requires a published X.Y.Z release, never latest. Nothing was pulled or restarted."
         return 1
     fi
     for key in PHYSICAL_SNAPSHOTS_ENABLED MULTI_ENGINE_OPERATIONS_ENABLED; do
         value="$(printf '%s\n' "$config" | sed -n "s/.*\"$key\": \"\([^\"]*\)\".*/\1/p" | sort -u)"
         if [[ "$value" != true && "$value" != false ]]; then
-            echo "ERRO: $key deve ser true ou false, igual na API e agent."
+            msg "ERRO: $key deve ser true ou false, igual na API e no agente." "ERROR: $key must be true or false, the same for the API and the agent."
             return 1
         fi
         case "$key" in
@@ -113,19 +120,19 @@ pull_managed_images() {
     restore_pull="$(printf '%s\n' "$runtime_overrides" | sed -n 's/^MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL=//p')"
     restore_pull="${restore_pull:-false}"
     if [[ "$restore_pull" != true && "$restore_pull" != false ]]; then
-        echo "ERRO: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL deve ser true ou false."
+        msg "ERRO: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL deve ser true ou false." "ERROR: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL must be true or false."
         return 1
     fi
     timeout="$(printf '%s\n' "$config" | sed -n 's/.*"PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES": "\([^"]*\)".*/\1/p' | sort -u)"
     if [[ ! "$timeout" =~ ^([1-9]|[1-9][0-9]|1[01][0-9]|120)$ ]]; then
-        echo "ERRO: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES deve ser inteiro 1..120, igual na API e agent."
+        msg "ERRO: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES deve ser um inteiro de 1 a 120, igual na API e no agente." "ERROR: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES must be an integer from 1 to 120, the same for the API and the agent."
         return 1
     fi
     # Optional eager preload only. Normal updates prepare engine tools on demand.
     if [ "$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_RUNTIME_PRELOAD=//p')" = true ]; then
     if printf '%s\n' "$config" | grep -Eiq '"PHYSICAL_SNAPSHOTS_ENABLED": "true"'; then
         if [ ! -f "$DOCKER_OPS_FILE" ]; then
-            echo "ERRO: runtimes experimentais indisponiveis. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicacao de ambas as imagens; ou desative PHYSICAL_SNAPSHOTS_ENABLED. Servicos atuais nao foram interrompidos."
+            msg "ERRO: runtimes experimentais indisponíveis. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicação das imagens, ou desative PHYSICAL_SNAPSHOTS_ENABLED. Os serviços atuais não foram interrompidos." "ERROR: experimental runtimes unavailable. Check REGISTRY_OWNER/DUNCKOPS_VERSION and that the images are published, or disable PHYSICAL_SNAPSHOTS_ENABLED. Current services were not stopped."
             return 1
         fi
         # Compose parses/interpolates overrides as data, including operator .env values.
@@ -133,39 +140,39 @@ pull_managed_images() {
         for engine in mysql mariadb; do
             image="$(printf '%s\n' "$snapshot_overrides" | sed -n "s/^${engine^^}_SNAPSHOT_RUNTIME_IMAGE=//p")"
             if [ -n "$image" ] && docker image inspect -- "$image" > /dev/null 2>&1; then
-                echo "Usando imagem local explicitamente configurada para ${engine}-snapshot-runtime."
+                msg "Usando a imagem local configurada para ${engine}-snapshot-runtime." "Using the configured local image for ${engine}-snapshot-runtime."
                 continue
             fi
             if ! COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "${engine}-snapshot-runtime"; then
-                echo "ERRO: ${engine}-snapshot-runtime indisponivel. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicacao da imagem; ou configure o override com uma imagem instalada localmente; ou desative PHYSICAL_SNAPSHOTS_ENABLED. Servicos atuais nao foram interrompidos."
+                msg "ERRO: ${engine}-snapshot-runtime indisponível. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicação da imagem, configure o override com uma imagem local ou desative PHYSICAL_SNAPSHOTS_ENABLED. Os serviços atuais não foram interrompidos." "ERROR: ${engine}-snapshot-runtime unavailable. Check REGISTRY_OWNER/DUNCKOPS_VERSION and that the image is published, point the override to a local image, or disable PHYSICAL_SNAPSHOTS_ENABLED. Current services were not stopped."
                 return 1
             fi
         done
     fi
     if [ "$multi" = true ]; then
         if [ ! -f "$DOCKER_OPS_FILE" ]; then
-            echo "ERRO: Compose de ferramentas ausente; servicos atuais nao foram interrompidos."
+            msg "ERRO: Compose de ferramentas ausente; os serviços atuais não foram interrompidos." "ERROR: tools Compose file missing; current services were not stopped."
             return 1
         fi
         # Resolve explicit helper overrides locally; never send local tags/IDs to a registry.
         image="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_ARTIFACTS_RUNTIME_IMAGE=//p')"
         if [ -n "$image" ]; then
             docker image inspect -- "$image" > /dev/null 2>&1 || {
-                echo "ERRO: ENGINE_ARTIFACTS_RUNTIME_IMAGE deve estar instalada localmente; ou deixe vazio para imagem publicada."
+                msg "ERRO: ENGINE_ARTIFACTS_RUNTIME_IMAGE deve estar instalada localmente, ou fique vazia para usar a imagem publicada." "ERROR: ENGINE_ARTIFACTS_RUNTIME_IMAGE must be installed locally, or left empty to use the published image."
                 return 1
             }
         else
             release_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
             if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                echo "ERRO: runtime de artefatos exige DUNCKOPS_VERSION fixada em release X.Y.Z, nunca latest."
+                msg "ERRO: o runtime de artefatos exige DUNCKOPS_VERSION fixada em uma release X.Y.Z, nunca latest." "ERROR: the artifacts runtime requires DUNCKOPS_VERSION pinned to an X.Y.Z release, never latest."
                 return 1
             fi
-            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull engine-artifacts-runtime || { echo "ERRO: engine-artifacts-runtime indisponivel; atualizacao interrompida antes de reiniciar servicos."; return 1; }
+            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull engine-artifacts-runtime || { msg "ERRO: engine-artifacts-runtime indisponível; atualização interrompida antes de reiniciar os serviços." "ERROR: engine-artifacts-runtime unavailable; update stopped before restarting services."; return 1; }
         fi
         copy_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_COPY_RUNTIME_VERSION=//p')"
         copy_version="${copy_version:-$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')}"
         if [[ ! "$copy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "ERRO: runtimes de copia exigem ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z."
+            msg "ERRO: os runtimes de cópia exigem ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z." "ERROR: copy runtimes require ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z."
             return 1
         fi
         for variant in mysql-8.0 mysql-8.4 mariadb-10.11 mariadb-11.4; do
@@ -175,9 +182,9 @@ pull_managed_images() {
                 continue
             fi
             if [[ "$image" == ghcr.io/* ]]; then
-                COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || { echo "ERRO: $service indisponivel; atualizacao interrompida antes de reiniciar servicos."; return 1; }
+                COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || { msg "ERRO: $service indisponível; atualização interrompida antes de reiniciar os serviços." "ERROR: $service unavailable; update stopped before restarting services."; return 1; }
             else
-                echo "ERRO: runtime de copia local/custom nao instalado: $image. Construa-o ou configure prefixo GHCR publicado."
+                msg "ERRO: runtime de cópia local/customizado não instalado: $image. Construa-o ou use o prefixo GHCR publicado." "ERROR: local/custom copy runtime not installed: $image. Build it or use the published GHCR prefix."
                 return 1
             fi
         done
@@ -187,12 +194,12 @@ pull_managed_images() {
             image="$(printf '%s\n' "$runtime_overrides" | sed -n "s/^${override_key}=//p")"
             if [ -n "$image" ]; then
                 if ! docker image inspect -- "$image" > /dev/null 2>&1; then
-                    echo "ERRO: $override_key deve referenciar imagem ja instalada localmente; instale/aprove manualmente ou deixe vazio para download publicado."
+                    msg "ERRO: $override_key deve apontar para uma imagem já instalada localmente; instale-a ou deixe vazio para baixar a publicada." "ERROR: $override_key must point to an image already installed locally; install it or leave it empty to pull the published one."
                     return 1
                 fi
                 continue
             fi
-            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || { echo "ERRO: $service indisponivel; atualizacao interrompida antes de reiniciar servicos."; return 1; }
+            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || { msg "ERRO: $service indisponível; atualização interrompida antes de reiniciar os serviços." "ERROR: $service unavailable; update stopped before restarting services."; return 1; }
         done
         if [ "$restore_pull" = true ]; then
             for engine in mysql mariadb; do
@@ -214,7 +221,7 @@ pull_managed_images() {
     while read -r svc svc_image; do
         [ -n "$svc" ] || continue
         if [[ "$svc_image" == localhost/* ]] && docker image inspect "$svc_image" > /dev/null 2>&1; then
-            echo "  $svc: imagem local $svc_image ja presente (bundle offline)."
+            msg "  $svc: imagem local $svc_image já presente (pacote offline)." "  $svc: local image $svc_image already present (offline bundle)."
             continue
         fi
         pull_services+=("$svc")
@@ -238,12 +245,12 @@ build_postgres_images() {
     local majors="${POSTGRES_IMAGE_MAJORS:-15 16 17 18}"
 
     if [ ! -f "$dockerfile" ]; then
-        echo "ERROR: custom PostgreSQL Dockerfile not found at $dockerfile."
+        msg "ERRO: Dockerfile do PostgreSQL customizado não encontrado em $dockerfile." "ERROR: custom PostgreSQL Dockerfile not found at $dockerfile."
         exit 1
     fi
 
     for major in $majors; do
-        echo "  - Building dunckops-postgres:${major}-alpine..."
+        msg "  - Construindo dunckops-postgres:${major}-alpine..." "  - Building dunckops-postgres:${major}-alpine..."
         docker build \
             -t "dunckops-postgres:${major}-alpine" \
             --build-arg "POSTGRES_MAJOR=${major}" \
@@ -264,7 +271,7 @@ download_file() {
     elif command -v wget &> /dev/null; then
         wget -q "${BASE_URL}/${remote_path}" -O "$output_path"
     else
-        echo "ERROR: curl or wget is required."
+        msg "ERRO: curl ou wget é necessário." "ERROR: curl or wget is required."
         exit 1
     fi
 }
@@ -275,9 +282,9 @@ download_postgres_build_assets() {
     chmod +x "infra/docker/postgres/wal-push-wrapper.sh"
 }
 
-echo "Creating pre-update backup..."
+msg "Criando backup antes da atualização..." "Creating pre-update backup..."
 update_state backup backup_running
-command -v curl >/dev/null 2>&1 || { echo "ERRO: instale curl para validar prontidao local; servicos nao foram interrompidos."; exit 1; }
+command -v curl >/dev/null 2>&1 || { msg "ERRO: instale o curl para validar o serviço local; os serviços não foram interrompidos." "ERROR: install curl to check the local service; services were not stopped."; exit 1; }
 # Published installations may not yet contain this helper. Fetch before downtime.
 download_file "scripts/install-ports.sh" "scripts/install-ports.sh.new"
 mv "scripts/install-ports.sh.new" "scripts/install-ports.sh"
@@ -301,9 +308,9 @@ configure_install_minio_endpoint "$port_environment"
 # Only replace the release pin and public engine switches; never source .env or rewrite secret values.
 # MySQL, MariaDB and MongoDB are public engines and always enabled (migrates older installs).
 old_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
-[[ "$old_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'ERROR: invalid installed version.'; exit 1; }
+[[ "$old_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { msg 'ERRO: versão instalada inválida.' 'ERROR: invalid installed version.'; exit 1; }
 [ "$(printf '%s\n' "$old_version" "$TARGET_VERSION" | sort -V | head -n 1)" = "$old_version" ] && [ "$old_version" != "$TARGET_VERSION" ] || {
-    echo 'ERROR: target must be newer than installed release.'; exit 1;
+    msg 'ERRO: a versão de destino deve ser mais nova que a instalada.' 'ERROR: target must be newer than installed release.'; exit 1;
 }
 pin_file="$(mktemp .env.update.XXXXXX)"
 awk -v version="$TARGET_VERSION" '
@@ -322,7 +329,7 @@ chown --reference=.env "$pin_file"
 mv "$pin_file" .env
 unset DUNCKOPS_VERSION
 
-echo "Downloading current Compose files..."
+msg "Baixando os arquivos Compose..." "Downloading current Compose files..."
 download_file "$COMPOSE_FILE" "$COMPOSE_FILE.new"
 download_file "$DOCKER_OPS_FILE" "$DOCKER_OPS_FILE.new"
 mv "$COMPOSE_FILE.new" "$COMPOSE_FILE"
@@ -336,21 +343,21 @@ if download_file "agent-release-envelope.json" "agent-release/envelope.json.new"
     chmod 644 agent-release/envelope.json
 else
     rm -f agent-release/envelope.json.new agent-release/envelope.json
-    echo "WARN: signed remote agent approval unavailable for v${TARGET_VERSION}; SSH agent installation will require manual approval."
+    msg "AVISO: aprovação assinada do agente remoto indisponível para v${TARGET_VERSION}; instalar agentes via SSH exigirá aprovação manual." "WARN: signed remote agent approval unavailable for v${TARGET_VERSION}; SSH agent installation will require manual approval."
 fi
 chmod 755 agent-release
 
-echo "Pulling pinned release images..."
+msg "Baixando as imagens da versão..." "Pulling pinned release images..."
 update_state pulling pulling_images
 pull_managed_images
 for service in api worker web docker-agent; do
     image="$(platform_image "$service")"
     [ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")" = "$TARGET_VERSION" ] || {
-        echo 'ERROR: pulled platform image does not match the approved release. No services restarted.'; exit 1;
+        msg 'ERRO: a imagem baixada não corresponde à versão aprovada. Nenhum serviço foi reiniciado.' 'ERROR: pulled platform image does not match the approved release. No services restarted.'; exit 1;
     }
 done
 
-echo "Restarting services..."
+msg "Reiniciando os serviços..." "Restarting services..."
 update_state restarting restarting_platform
 restarting=true
 # Do not stop PostgreSQL, MinIO, or customer database containers.
@@ -379,12 +386,12 @@ for script in update.sh rollback.sh backup-before-update.sh; do
 done
 
 echo ""
-echo "=== Update Complete ==="
+msg "=== Atualização concluída ===" "=== Update Complete ==="
 update_state completed release_verified
 if [ -z "${UPDATE_STATUS_FILE:-}" ]; then
     docker rm -f dunckops-release-updater >/dev/null 2>&1 || true
 fi
 echo ""
-echo "Check status: docker compose $COMPOSE_ARGS ps"
-echo "View logs:    docker compose $COMPOSE_ARGS logs -f"
+msg "Status: docker compose $COMPOSE_ARGS ps" "Check status: docker compose $COMPOSE_ARGS ps"
+msg "Logs:   docker compose $COMPOSE_ARGS logs -f" "View logs:    docker compose $COMPOSE_ARGS logs -f"
 echo ""

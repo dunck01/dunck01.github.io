@@ -85,6 +85,8 @@ services:
       DOTNET_gcServer: "0"
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ASPNETCORE_URLS: http://+:8080
+      # Language of server-side commands (`dunckops reset-password`), chosen at install time.
+      DUNCKOPS_LANG: ${DUNCKOPS_LANG:-}
       ConnectionStrings__DefaultConnection: Host=dunckops-db;Port=5432;Database=${DUNCKOPS_DB_NAME:-pitr};Username=${DUNCKOPS_DB_USER:-pitr};Password=${DUNCKOPS_DB_PASSWORD:?DUNCKOPS_DB_PASSWORD is required}
       Encryption__MasterKey: ${Encryption__MasterKey:?Encryption__MasterKey is required}
       Jwt__Key: ${Jwt__Key:?Jwt__Key is required}

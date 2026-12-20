@@ -3,15 +3,28 @@ set +x
 set -euo pipefail
 umask 077
 
+# Messages in Brazilian Portuguese or English: DUNCKOPS_LANG (pt-BR|en), else the language saved by a previous
+# installation, else the system locale. The choice is saved in .env, so update.sh and rollback.sh keep it.
+dunckops_lang() {
+    local value="${DUNCKOPS_LANG:-}"
+    if [ -z "$value" ] && [ -r "$1" ]; then value="$(sed -n 's/^DUNCKOPS_LANG=//p' "$1" 2>/dev/null | tail -n 1)"; fi
+    [ -n "$value" ] || value="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+    case "$value" in pt*|PT*) printf 'pt-BR' ;; *) printf 'en' ;; esac
+}
+L() { if [ "$DK_LANG" = pt-BR ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+msg() { L "$1" "$2"; printf '\n'; }
+DK_LANG="$(dunckops_lang "${DUNCKOPS_INSTALL_DIR:-/opt/dunckops}/.env")"
+
 # The installer writes to /opt and manages Docker: run it as root. `curl ... | bash` from a regular user re-runs
 # itself through sudo (from the file it was started from, or downloaded again when it came through a pipe),
 # keeping the operator's DUNCKOPS_* overrides.
 if [ "$(id -u)" -ne 0 ]; then
     if ! command -v sudo > /dev/null 2>&1; then
-        echo "ERRO: rode o instalador como root (ex.: su -c 'curl -fsSL https://get.dunckops.com/install.sh | bash')."
+        msg "ERRO: rode o instalador como root (ex.: su -c 'curl -fsSL https://get.dunckops.com/install.sh | bash')." \
+            "ERROR: run the installer as root (e.g. su -c 'curl -fsSL https://get.dunckops.com/install.sh | bash')."
         exit 1
     fi
-    echo "Reexecutando o instalador como root (sudo)..."
+    msg "Reexecutando o instalador como root (sudo)..." "Re-running the installer as root (sudo)..."
     self="${BASH_SOURCE[0]:-}"
     if [ -z "$self" ] || [ ! -f "$self" ]; then
         self="$(mktemp)"
@@ -20,14 +33,14 @@ if [ "$(id -u)" -ne 0 ]; then
     keep_env=()
     for name in $(compgen -e); do
         case "$name" in
-            DUNCKOPS_*|REGISTRY_OWNER|INSTALL_ACCESS_HOST|Setup__Token|WEB_PORT|API_PORT) keep_env+=("$name=${!name}") ;;
+            DUNCKOPS_*|REGISTRY_OWNER|INSTALL_ACCESS_HOST|Setup__Token|WEB_PORT|API_PORT|LANG|LC_ALL|LC_MESSAGES) keep_env+=("$name=${!name}") ;;
         esac
     done
     exec sudo env "${keep_env[@]}" bash "$self" "$@"
 fi
 
 echo "=============================================="
-echo "  DunckOps Platform - Instalador de Producao"
+msg "  DunckOps Platform - Instalador de produção" "  DunckOps Platform - Production installer"
 echo "=============================================="
 echo ""
 
@@ -139,7 +152,7 @@ download_file() {
     elif command -v wget &> /dev/null; then
         wget -q "${BASE_URL}/${remote_path}" -O "$output_path"
     else
-        echo "ERRO: curl ou wget nao esta instalado."
+        msg "ERRO: curl ou wget não está instalado." "ERROR: curl or wget is not installed."
         exit 1
     fi
 }
@@ -160,26 +173,26 @@ resolve_latest_release_version() {
 
 download_postgres_build_assets() {
     download_file "infra/docker/postgres/Dockerfile" "infra/docker/postgres/Dockerfile"
-    echo "  infra/docker/postgres/Dockerfile (atualizado)"
+    msg "  infra/docker/postgres/Dockerfile (atualizado)" "  infra/docker/postgres/Dockerfile (updated)"
 
     download_file "infra/docker/postgres/wal-push-wrapper.sh" "infra/docker/postgres/wal-push-wrapper.sh"
     chmod +x "infra/docker/postgres/wal-push-wrapper.sh"
-    echo "  infra/docker/postgres/wal-push-wrapper.sh (atualizado)"
+    msg "  infra/docker/postgres/wal-push-wrapper.sh (atualizado)" "  infra/docker/postgres/wal-push-wrapper.sh (updated)"
 }
 
 download_support_scripts() {
     download_file "scripts/install-ports.sh" "scripts/install-ports.sh"
     download_file "scripts/update.sh" "scripts/update.sh"
     chmod +x "scripts/update.sh"
-    echo "  scripts/update.sh (atualizado)"
+    msg "  scripts/update.sh (atualizado)" "  scripts/update.sh (updated)"
 
     download_file "scripts/rollback.sh" "scripts/rollback.sh"
     chmod +x "scripts/rollback.sh"
-    echo "  scripts/rollback.sh (atualizado)"
+    msg "  scripts/rollback.sh (atualizado)" "  scripts/rollback.sh (updated)"
 
     download_file "scripts/backup-before-update.sh" "scripts/backup-before-update.sh"
     chmod +x "scripts/backup-before-update.sh"
-    echo "  scripts/backup-before-update.sh (atualizado)"
+    msg "  scripts/backup-before-update.sh (atualizado)" "  scripts/backup-before-update.sh (updated)"
 }
 
 build_postgres_images() {
@@ -188,12 +201,12 @@ build_postgres_images() {
     local majors="${POSTGRES_IMAGE_MAJORS:-15 16 17 18}"
 
     if [ ! -f "$dockerfile" ]; then
-        echo "ERRO: Dockerfile do PostgreSQL customizado nao encontrado em $dockerfile."
+        msg "ERRO: Dockerfile do PostgreSQL customizado não encontrado em $dockerfile." "ERROR: custom PostgreSQL Dockerfile not found at $dockerfile."
         exit 1
     fi
 
     for major in $majors; do
-        echo "  - Construindo dunckops-postgres:${major}-alpine..."
+        msg "  - Construindo dunckops-postgres:${major}-alpine..." "  - Building dunckops-postgres:${major}-alpine..."
         docker build \
             -t "dunckops-postgres:${major}-alpine" \
             --build-arg "POSTGRES_MAJOR=${major}" \
@@ -213,13 +226,13 @@ pull_managed_images() {
     local release_version
     release_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
     if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        echo "ERRO: DUNCKOPS_VERSION exige release X.Y.Z publicada; nunca latest. Nenhum pull ou startup executado."
+        msg "ERRO: DUNCKOPS_VERSION exige uma release X.Y.Z publicada, nunca latest. Nenhum download ou serviço foi iniciado." "ERROR: DUNCKOPS_VERSION requires a published X.Y.Z release, never latest. Nothing was pulled or started."
         return 1
     fi
     for key in PHYSICAL_SNAPSHOTS_ENABLED MULTI_ENGINE_OPERATIONS_ENABLED; do
         value="$(printf '%s\n' "$config" | sed -n "s/.*\"$key\": \"\([^\"]*\)\".*/\1/p" | sort -u)"
         if [[ "$value" != true && "$value" != false ]]; then
-            echo "ERRO: $key deve ser true ou false, igual na API e agent."
+            msg "ERRO: $key deve ser true ou false, igual na API e no agente." "ERROR: $key must be true or false, the same for the API and the agent."
             return 1
         fi
         case "$key" in
@@ -230,19 +243,19 @@ pull_managed_images() {
     restore_pull="$(printf '%s\n' "$runtime_overrides" | sed -n 's/^MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL=//p')"
     restore_pull="${restore_pull:-false}"
     if [[ "$restore_pull" != true && "$restore_pull" != false ]]; then
-        echo "ERRO: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL deve ser true ou false."
+        msg "ERRO: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL deve ser true ou false." "ERROR: MULTI_ENGINE_RESTORE_SERVER_IMAGES_PULL must be true or false."
         return 1
     fi
     timeout="$(printf '%s\n' "$config" | sed -n 's/.*"PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES": "\([^"]*\)".*/\1/p' | sort -u)"
     if [[ ! "$timeout" =~ ^([1-9]|[1-9][0-9]|1[01][0-9]|120)$ ]]; then
-        echo "ERRO: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES deve ser inteiro 1..120, igual na API e agent."
+        msg "ERRO: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES deve ser um inteiro de 1 a 120, igual na API e no agente." "ERROR: PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES must be an integer from 1 to 120, the same for the API and the agent."
         return 1
     fi
     # Optional eager preload only. Normal installations prepare engine tools on demand.
     if [ "$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_RUNTIME_PRELOAD=//p')" = true ]; then
     if printf '%s\n' "$config" | grep -Eiq '"PHYSICAL_SNAPSHOTS_ENABLED": "true"'; then
         if [ ! -f "$DOCKER_OPS_FILE" ]; then
-            echo "ERRO: runtimes experimentais indisponiveis. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicacao de ambas as imagens; ou desative PHYSICAL_SNAPSHOTS_ENABLED. Nenhum servico foi iniciado."
+            msg "ERRO: runtimes experimentais indisponíveis. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicação das imagens, ou desative PHYSICAL_SNAPSHOTS_ENABLED. Nenhum serviço foi iniciado." "ERROR: experimental runtimes unavailable. Check REGISTRY_OWNER/DUNCKOPS_VERSION and that the images are published, or disable PHYSICAL_SNAPSHOTS_ENABLED. No service was started."
             return 1
         fi
         # Compose parses/interpolates overrides as data, including operator .env values.
@@ -250,39 +263,39 @@ pull_managed_images() {
         for engine in mysql mariadb; do
             image="$(printf '%s\n' "$snapshot_overrides" | sed -n "s/^${engine^^}_SNAPSHOT_RUNTIME_IMAGE=//p")"
             if [ -n "$image" ] && docker image inspect -- "$image" > /dev/null 2>&1; then
-                echo "Usando imagem local explicitamente configurada para ${engine}-snapshot-runtime."
+                msg "Usando a imagem local configurada para ${engine}-snapshot-runtime." "Using the configured local image for ${engine}-snapshot-runtime."
                 continue
             fi
             if ! COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "${engine}-snapshot-runtime"; then
-                echo "ERRO: ${engine}-snapshot-runtime indisponivel. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicacao da imagem; ou configure o override com uma imagem instalada localmente; ou desative PHYSICAL_SNAPSHOTS_ENABLED. Nenhum servico foi iniciado."
+                msg "ERRO: ${engine}-snapshot-runtime indisponível. Verifique REGISTRY_OWNER/DUNCKOPS_VERSION e a publicação da imagem, configure o override com uma imagem local ou desative PHYSICAL_SNAPSHOTS_ENABLED. Nenhum serviço foi iniciado." "ERROR: ${engine}-snapshot-runtime unavailable. Check REGISTRY_OWNER/DUNCKOPS_VERSION and that the image is published, point the override to a local image, or disable PHYSICAL_SNAPSHOTS_ENABLED. No service was started."
                 return 1
             fi
         done
     fi
     if [ "$multi" = true ]; then
         if [ ! -f "$DOCKER_OPS_FILE" ]; then
-            echo "ERRO: Compose de ferramentas ausente; nenhum servico foi iniciado."
+            msg "ERRO: Compose de ferramentas ausente; nenhum serviço foi iniciado." "ERROR: tools Compose file missing; no service was started."
             return 1
         fi
         # Resolve explicit helper overrides locally; never send local tags/IDs to a registry.
         image="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_ARTIFACTS_RUNTIME_IMAGE=//p')"
         if [ -n "$image" ]; then
             docker image inspect -- "$image" > /dev/null 2>&1 || {
-                echo "ERRO: ENGINE_ARTIFACTS_RUNTIME_IMAGE deve estar instalada localmente; ou deixe vazio para imagem publicada."
+                msg "ERRO: ENGINE_ARTIFACTS_RUNTIME_IMAGE deve estar instalada localmente, ou fique vazia para usar a imagem publicada." "ERROR: ENGINE_ARTIFACTS_RUNTIME_IMAGE must be installed locally, or left empty to use the published image."
                 return 1
             }
         else
             release_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
             if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-                echo "ERRO: runtime de artefatos exige DUNCKOPS_VERSION fixada em release X.Y.Z, nunca latest."
+                msg "ERRO: o runtime de artefatos exige DUNCKOPS_VERSION fixada em uma release X.Y.Z, nunca latest." "ERROR: the artifacts runtime requires DUNCKOPS_VERSION pinned to an X.Y.Z release, never latest."
                 return 1
             fi
-            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull engine-artifacts-runtime || echo "AVISO: engine-artifacts-runtime indisponivel para pull; continuando."
+            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull engine-artifacts-runtime || msg "AVISO: engine-artifacts-runtime indisponível para download; continuando." "WARNING: engine-artifacts-runtime could not be pulled; continuing."
         fi
         copy_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^ENGINE_COPY_RUNTIME_VERSION=//p')"
         copy_version="${copy_version:-$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')}"
         if [[ ! "$copy_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "ERRO: runtimes de copia exigem ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z."
+            msg "ERRO: os runtimes de cópia exigem ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z." "ERROR: copy runtimes require ENGINE_COPY_RUNTIME_VERSION / DUNCKOPS_VERSION X.Y.Z."
             return 1
         fi
         for variant in mysql-8.0 mysql-8.4 mariadb-10.11 mariadb-11.4; do
@@ -292,9 +305,9 @@ pull_managed_images() {
                 continue
             fi
             if [[ "$image" == ghcr.io/* ]]; then
-                COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || echo "AVISO: $service indisponivel para pull; continuando."
+                COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || msg "AVISO: $service indisponível para download; continuando." "WARNING: $service could not be pulled; continuing."
             else
-                echo "ERRO: runtime de copia local/custom nao instalado: $image. Construa-o ou configure prefixo GHCR publicado."
+                msg "ERRO: runtime de cópia local/customizado não instalado: $image. Construa-o ou use o prefixo GHCR publicado." "ERROR: local/custom copy runtime not installed: $image. Build it or use the published GHCR prefix."
                 return 1
             fi
         done
@@ -304,12 +317,12 @@ pull_managed_images() {
             image="$(printf '%s\n' "$runtime_overrides" | sed -n "s/^${override_key}=//p")"
             if [ -n "$image" ]; then
                 if ! docker image inspect -- "$image" > /dev/null 2>&1; then
-                    echo "ERRO: $override_key deve referenciar imagem ja instalada localmente; instale/aprove manualmente ou deixe vazio para download publicado."
+                    msg "ERRO: $override_key deve apontar para uma imagem já instalada localmente; instale-a ou deixe vazio para baixar a publicada." "ERROR: $override_key must point to an image already installed locally; install it or leave it empty to pull the published one."
                     return 1
                 fi
                 continue
             fi
-            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || echo "AVISO: $service indisponivel para pull; continuando."
+            COMPOSE_PROFILES= docker compose $COMPOSE_ARGS --profile tools pull "$service" || msg "AVISO: $service indisponível para download; continuando." "WARNING: $service could not be pulled; continuing."
         done
         if [ "$restore_pull" = true ]; then
             for engine in mysql mariadb; do
@@ -331,7 +344,7 @@ pull_managed_images() {
     while read -r svc svc_image; do
         [ -n "$svc" ] || continue
         if [[ "$svc_image" == localhost/* ]] && docker image inspect "$svc_image" > /dev/null 2>&1; then
-            echo "  $svc: imagem local $svc_image ja presente (bundle offline)."
+            msg "  $svc: imagem local $svc_image já presente (pacote offline)." "  $svc: local image $svc_image already present (offline bundle)."
             continue
         fi
         pull_services+=("$svc")
@@ -380,9 +393,9 @@ configure_new_docker_storage() {
         if as_root mkdir -p /etc/docker \
             && printf '{\n  "features": {\n    "containerd-snapshotter": false\n  }\n}\n' | as_root tee /etc/docker/daemon.json > /dev/null \
             && as_root systemctl restart docker; then
-            echo "Docker configurado para guardar cada imagem uma unica vez (overlay2)."
+            msg "Docker configurado para guardar cada imagem uma única vez (overlay2)." "Docker set to store each image only once (overlay2)."
         else
-            echo "Aviso: nao foi possivel ajustar o armazenamento do Docker; seguindo com o padrao."
+            msg "Aviso: não foi possível ajustar o armazenamento do Docker; seguindo com o padrão." "Warning: could not adjust Docker storage; keeping the default."
             as_root rm -f /etc/docker/daemon.json 2>/dev/null || true
             as_root systemctl restart docker 2>/dev/null || true
         fi
@@ -397,12 +410,12 @@ configure_new_docker_storage() {
 }
 
 if ! command -v docker &> /dev/null; then
-    echo "Docker nao encontrado. Instalando..."
+    msg "Docker não encontrado. Instalando..." "Docker not found. Installing..."
     echo ""
 
     if command -v fuser &> /dev/null; then
         while package_manager_is_busy; do
-            echo "Aguardando o sistema liberar o gerenciador de pacotes... (isso pode levar alguns minutos em uma VPS nova)"
+            msg "Aguardando o sistema liberar o gerenciador de pacotes... (pode levar alguns minutos em uma VPS nova)" "Waiting for the system to release the package manager... (may take a few minutes on a new VPS)"
             sleep 10
         done
     fi
@@ -410,25 +423,25 @@ if ! command -v docker &> /dev/null; then
     curl -fsSL https://get.docker.com | sh
     configure_new_docker_storage
     echo ""
-    echo "Docker instalado com sucesso."
+    msg "Docker instalado com sucesso." "Docker installed successfully."
 fi
 
 if ! docker compose version &> /dev/null; then
-    echo "ERRO: Docker Compose v2 nao esta disponivel."
-    echo "O script oficial do Docker deveria ter instalado o Compose."
-    echo "Instale manualmente: https://docs.docker.com/compose/install/"
+    msg "ERRO: Docker Compose v2 não está disponível." "ERROR: Docker Compose v2 is not available."
+    msg "O script oficial do Docker deveria ter instalado o Compose." "The official Docker script should have installed Compose."
+    msg "Instale manualmente: https://docs.docker.com/compose/install/" "Install it manually: https://docs.docker.com/compose/install/"
     exit 1
 fi
 
 prepare_install_dir
 
 echo ""
-echo "[1/5] Preparando instalacao..."
-echo "Usando imagens publicas em ghcr.io/${REGISTRY_OWNER}."
-echo "Diretorio de instalacao: $INSTALL_DIR"
+msg "[1/5] Preparando a instalação..." "[1/5] Preparing the installation..."
+msg "Usando imagens públicas em ghcr.io/${REGISTRY_OWNER}." "Using public images from ghcr.io/${REGISTRY_OWNER}."
+msg "Diretório de instalação: $INSTALL_DIR" "Installation directory: $INSTALL_DIR"
 
 echo ""
-echo "[2/5] Baixando arquivos de configuracao..."
+msg "[2/5] Baixando arquivos de configuração..." "[2/5] Downloading configuration files..."
 
 COMPOSE_FILE="docker-compose.prod.yml"
 DOCKER_OPS_FILE="docker-compose.docker-ops.prod.yml"
@@ -437,16 +450,16 @@ REMOTE_ENV_EXAMPLE="env.production.example"
 
 for filename in "$COMPOSE_FILE" "$DOCKER_OPS_FILE"; do
     download_file "$filename" "$filename"
-    echo "  $filename (atualizado)"
+    msg "  $filename (atualizado)" "  $filename (updated)"
 done
 
 download_file "$REMOTE_ENV_EXAMPLE" "$ENV_EXAMPLE"
-echo "  $ENV_EXAMPLE (atualizado)"
+msg "  $ENV_EXAMPLE (atualizado)" "  $ENV_EXAMPLE (updated)"
 
 download_support_scripts
 
 echo ""
-echo "[3/5] Configurando variaveis de ambiente..."
+msg "[3/5] Configurando variáveis de ambiente..." "[3/5] Configuring environment variables..."
 
 INSTALL_FRESH=false
 if [ ! -f .env ]; then
@@ -460,7 +473,7 @@ if [ ! -f .env ]; then
     sed -i '/^WEB_PORT=/d; /^API_PORT=/d; /^LOCAL_MINIO_API_PORT=/d; /^LOCAL_MINIO_CONSOLE_PORT=/d' .env
     set_env_value "DUNCKOPS_INSTALL_PORTS_PENDING" "true"
 
-    echo "Gerando secrets locais no arquivo .env:"
+    msg "Gerando os segredos locais no arquivo .env..." "Generating local secrets in the .env file..."
     echo ""
 
     enc_key="$(random_secret)"
@@ -468,7 +481,7 @@ if [ ! -f .env ]; then
     agent_key="$(random_secret)"
 
     echo ""
-    echo "Aplicando valores no .env..."
+    msg "Aplicando valores no .env..." "Writing values to .env..."
 
     set_env_value "DUNCKOPS_DB_PASSWORD" "$(new_db_password)"
     set_env_value "Encryption__MasterKey" "$enc_key"
@@ -476,10 +489,12 @@ if [ ! -f .env ]; then
     set_env_value "DOCKER_AGENT_KEY" "$agent_key"
 
     echo ""
-    echo ".env configurado. Verifique o arquivo antes de continuar."
+    msg ".env configurado." ".env configured."
 else
-    echo "Arquivo .env ja existe, mantendo configuracao atual."
+    msg "Arquivo .env já existe; mantendo a configuração atual." ".env already exists; keeping the current configuration."
 fi
+
+set_env_value "DUNCKOPS_LANG" "$DK_LANG"
 
 # MySQL, MariaDB and MongoDB are public engines: always enabled, also when reinstalling older setups.
 set_env_value "MULTI_ENGINE_OPERATIONS_ENABLED" "true"
@@ -495,10 +510,10 @@ for key in "${provisioning_keys[@]}"; do
     fi
     case "$value" in
         ""|true|false) ;;
-        *) echo "ERRO: $key deve ser true ou false."; exit 1 ;;
+        *) msg "ERRO: $key deve ser true ou false." "ERROR: $key must be true or false."; exit 1 ;;
     esac
     if [[ -v "$key" && -z "$value" ]]; then
-        echo "ERRO: $key deve ser true ou false."
+        msg "ERRO: $key deve ser true ou false." "ERROR: $key must be true or false."
         exit 1
     fi
 done
@@ -512,20 +527,20 @@ if [ -z "${DUNCKOPS_VERSION:-}" ]; then
     latest_release="$(resolve_latest_release_version || true)"
     if [ -n "$latest_release" ]; then
         DUNCKOPS_VERSION="$latest_release"
-        echo "Release publicada mais recente detectada: $DUNCKOPS_VERSION"
+        msg "Versão publicada mais recente: $DUNCKOPS_VERSION" "Latest published version: $DUNCKOPS_VERSION"
     else
         DUNCKOPS_VERSION="$(read_env_value DUNCKOPS_VERSION)"
         if [ -n "$DUNCKOPS_VERSION" ]; then
-            echo "Aviso: Nao foi possivel consultar version.json; mantendo versao do .env: $DUNCKOPS_VERSION"
+            msg "Aviso: não foi possível consultar version.json; mantendo a versão do .env: $DUNCKOPS_VERSION" "Warning: could not read version.json; keeping the version from .env: $DUNCKOPS_VERSION"
         fi
     fi
 fi
 if [ -z "${DUNCKOPS_VERSION:-}" ]; then
-    echo "ERRO: nao foi possivel detectar release publicada nem versao existente no .env. Defina DUNCKOPS_VERSION=X.Y.Z e tente novamente."
+    msg "ERRO: não foi possível detectar a versão publicada nem a versão do .env. Defina DUNCKOPS_VERSION=X.Y.Z e tente de novo." "ERROR: could not find the published version nor a version in .env. Set DUNCKOPS_VERSION=X.Y.Z and try again."
     exit 1
 fi
 if [[ ! "$DUNCKOPS_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "ERRO: DUNCKOPS_VERSION exige release X.Y.Z publicada, nunca latest."
+    msg "ERRO: DUNCKOPS_VERSION exige uma release X.Y.Z publicada, nunca latest." "ERROR: DUNCKOPS_VERSION requires a published X.Y.Z release, never latest."
     exit 1
 fi
 set_env_value "DUNCKOPS_VERSION" "$DUNCKOPS_VERSION"
@@ -539,7 +554,7 @@ if download_file "releases/v${DUNCKOPS_VERSION}/agent-release-envelope.json" "ag
     chmod 644 agent-release/envelope.json
 else
     rm -f agent-release/envelope.json.new agent-release/envelope.json
-    echo "Aviso: aprovacao assinada do agente remoto indisponivel para v${DUNCKOPS_VERSION}; instalacao de agentes via SSH exigira aprovacao manual."
+    msg "Aviso: aprovação assinada do agente remoto indisponível para v${DUNCKOPS_VERSION}; instalar agentes via SSH exigirá aprovação manual." "Warning: signed remote agent approval unavailable for v${DUNCKOPS_VERSION}; installing agents over SSH will require manual approval."
 fi
 chmod 755 agent-release
 
@@ -552,7 +567,7 @@ setup_token="${setup_token:-$(read_env_value DUNCKOPS_SETUP_TOKEN)}"
 setup_token="${setup_token:-${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}}"
 if [[ -n "${setup_token//[[:space:]]/}" ]]; then
     if [[ ${#setup_token} -lt 32 || "$setup_token" == *[$'\r\n']* ]]; then
-        echo "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para .env (ou ficar vazio)."
+        msg "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para o .env (ou ficar vazio)." "ERROR: DUNCKOPS_SETUP_TOKEN must have at least 32 characters and be safe for .env (or be empty)."
         exit 1
     fi
     set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
@@ -579,7 +594,7 @@ detect_install_access_host online
 configure_install_ports
 
 echo ""
-echo "[4/5] Baixando imagens Docker..."
+msg "[4/5] Baixando imagens Docker..." "[4/5] Pulling Docker images..."
 
 COMPOSE_ARGS="-f $COMPOSE_FILE"
 if [ -f "$DOCKER_OPS_FILE" ]; then
@@ -589,7 +604,7 @@ fi
 pull_managed_images
 
 echo ""
-echo "[5/5] Iniciando servicos..."
+msg "[5/5] Iniciando serviços..." "[5/5] Starting services..."
 
 # NAS: DUNCKOPS_BACKUP_NFS=host:/caminho[,opcoes-nfs] cria o volume de backups sobre NFS. API, worker, agente,
 # bancos e runtimes montam esse volume em /backups, entao o destino "Disco local / NAS" passa a gravar no NAS.
@@ -597,7 +612,7 @@ configure_backup_nfs() {
     local nfs="${DUNCKOPS_BACKUP_NFS:-}" target extra="" host path
     [ -n "$nfs" ] || return 0
     if docker volume inspect dunckops-local-backups >/dev/null 2>&1; then
-        echo "Aviso: o volume dunckops-local-backups ja existe; DUNCKOPS_BACKUP_NFS so vale para um volume novo. Nada foi alterado."
+        msg "Aviso: o volume dunckops-local-backups já existe; DUNCKOPS_BACKUP_NFS só vale para um volume novo. Nada foi alterado." "Warning: the dunckops-local-backups volume already exists; DUNCKOPS_BACKUP_NFS only applies to a new volume. Nothing was changed."
         return 0
     fi
     target="${nfs%%,*}"
@@ -605,7 +620,7 @@ configure_backup_nfs() {
     host="${target%%:*}"
     path="${target#*:}"
     if [ -z "$host" ] || [ "$host" = "$target" ] || [[ "$path" != /* ]] || [[ "$nfs" =~ [[:space:]\'\"] ]]; then
-        echo "ERRO: DUNCKOPS_BACKUP_NFS deve ser host:/caminho[,opcoes]. Nenhum servico foi iniciado."
+        msg "ERRO: DUNCKOPS_BACKUP_NFS deve ser host:/caminho[,opções]. Nenhum serviço foi iniciado." "ERROR: DUNCKOPS_BACKUP_NFS must be host:/path[,options]. No service was started."
         exit 1
     fi
     docker volume create --driver local --opt type=nfs --opt "o=addr=${host},rw,nfsvers=4.1${extra}" \
@@ -613,10 +628,10 @@ configure_backup_nfs() {
     if ! docker run --rm -v dunckops-local-backups:/probe docker.io/library/busybox:1.36 \
         sh -c 'touch /probe/.dunckops-nfs-check && rm /probe/.dunckops-nfs-check' >/dev/null 2>&1; then
         docker volume rm dunckops-local-backups >/dev/null 2>&1 || true
-        echo "ERRO: o NAS ${target} nao aceitou gravacao (verifique export, rede e root_squash). Nenhum servico foi iniciado."
+        msg "ERRO: o NAS ${target} não aceitou gravação (verifique export, rede e root_squash). Nenhum serviço foi iniciado." "ERROR: the NAS ${target} refused writes (check the export, network and root_squash). No service was started."
         exit 1
     fi
-    echo "Volume de backups criado no NAS ${target}."
+    msg "Volume de backups criado no NAS ${target}." "Backup volume created on the NAS ${target}."
 }
 
 configure_backup_nfs
@@ -625,21 +640,22 @@ COMPOSE_PROFILES="$(install_profiles)" docker compose $COMPOSE_ARGS up -d
 
 echo ""
 echo ""
-echo "Verificando status..."
+msg "Verificando status..." "Checking status..."
 
 wait_install_ready
 docker compose $COMPOSE_ARGS ps
 
 echo ""
 echo "=============================================="
-echo "  Instalacao concluida!"
+msg "  Instalação concluída!" "  Installation complete!"
 echo "=============================================="
 echo ""
-echo "Comandos uteis:"
+msg "Comandos úteis:" "Useful commands:"
 echo "  Status   : docker compose $COMPOSE_ARGS ps"
 echo "  Logs     : docker compose $COMPOSE_ARGS logs -f"
-echo "  Atualizar: cd $INSTALL_DIR && ./scripts/update.sh"
-echo "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <versao>"
+msg "  Atualizar: cd $INSTALL_DIR && ./scripts/update.sh" "  Update   : cd $INSTALL_DIR && ./scripts/update.sh"
+msg "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <versao>" "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <version>"
+msg "  Senha    : sudo docker exec -it dunckops-api dunckops reset-password <email>" "  Password : sudo docker exec -it dunckops-api dunckops reset-password <email>"
 echo ""
 report_install_access setup
 echo ""
