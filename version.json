@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "importação PostgreSQL pela rede interna e erros que explicam o problema",
-  "version": "0.1.199"
+  "releaseNotes": "bancos PostgreSQL novos escutam só no próprio servidor",
+  "version": "0.1.200"
 }
