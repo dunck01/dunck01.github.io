@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "bancos PostgreSQL novos escutam só no próprio servidor",
-  "version": "0.1.200"
+  "releaseNotes": "acesso pela internet por banco, com IP:porta e IPs permitidos",
+  "version": "0.1.201"
 }
