@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "acesso pela internet por banco, com IP:porta e IPs permitidos",
-  "version": "0.1.201"
+  "version": "0.1.202",
+  "releaseNotes": "imagens MySQL conferem o XtraBackup 8.4.0-8; atualiza dependências revisadas do Dependabot"
 }
