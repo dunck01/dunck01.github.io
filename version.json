@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "instalador em pt-BR ou inglês e portas padrão 8585/8586",
-  "version": "0.1.197"
+  "releaseNotes": "storage R2/S3 com token limitado a um bucket",
+  "version": "0.1.198"
 }
