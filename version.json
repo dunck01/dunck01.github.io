@@ -1,4 +1,4 @@
 {
-  "version": "0.1.195",
-  "releaseNotes": "instalador mostra o endereço da rede local quando o IP público é de NAT"
+  "version": "0.1.196",
+  "releaseNotes": "recuperação de senha pelo servidor (dunckops reset-password)"
 }
