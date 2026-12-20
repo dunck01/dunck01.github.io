@@ -47,13 +47,19 @@ detect_install_access_host() {
         fi
         [ -z "$INSTALL_ACCESS_HOST" ] || INSTALL_ACCESS_LABEL="IPv4 publico de saida (pode ser NAT)"
     fi
-    if [ -z "$INSTALL_ACCESS_HOST" ] && command -v ip >/dev/null 2>&1; then
+    INSTALL_LOCAL_HOST=""
+    if command -v ip >/dev/null 2>&1; then
         # Route lookup is local only; never transmit packets in offline mode.
-        INSTALL_ACCESS_HOST="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev" && $(i+1) ~ /^(docker|br-|veth|lo)/) next; for(i=1;i<NF;i++) if($i=="src") print $(i+1)}' || true)"
-        if [ -z "$INSTALL_ACCESS_HOST" ]; then
-            INSTALL_ACCESS_HOST="$(ip -o -4 addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth|lo)/ {split($4,a,"/"); print a[1]; exit}' || true)"
+        INSTALL_LOCAL_HOST="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev" && $(i+1) ~ /^(docker|br-|veth|lo)/) next; for(i=1;i<NF;i++) if($i=="src") print $(i+1)}' || true)"
+        if [ -z "$INSTALL_LOCAL_HOST" ]; then
+            INSTALL_LOCAL_HOST="$(ip -o -4 addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth|lo)/ {split($4,a,"/"); print a[1]; exit}' || true)"
         fi
     fi
+    if [ -z "$INSTALL_ACCESS_HOST" ]; then
+        INSTALL_ACCESS_HOST="$INSTALL_LOCAL_HOST"
+    fi
+    # Same address on both sides (typical cloud VPS with a public IP on its interface): show it once.
+    [ "$INSTALL_LOCAL_HOST" != "$INSTALL_ACCESS_HOST" ] || INSTALL_LOCAL_HOST=""
 }
 
 # The bundled MinIO only exists on installations created before it became optional: their .env keeps its credentials.
@@ -257,7 +263,16 @@ report_install_access() {
         echo "Abra no navegador para entrar:"
     fi
     echo ""
-    echo "  $link"
+    if [ -n "$web_host" ] && [ "$web_host" = "${INSTALL_ACCESS_HOST:-}" ] && [ -n "${INSTALL_LOCAL_HOST:-}" ]; then
+        # Behind NAT (home/office network, local VM, cloud with private interface) the public IP only works with port forwarding.
+        echo "  Na mesma rede : ${link/"//$web_host:"/"//$INSTALL_LOCAL_HOST:"}"
+        echo "  Pela internet : $link"
+        echo ""
+        echo "Maquina em casa, escritorio ou VM local: use o endereco 'Na mesma rede'."
+        echo "O endereco 'Pela internet' so abre se o provedor/roteador encaminhar a porta $web_port para esta maquina."
+    else
+        echo "  $link"
+    fi
     echo ""
     if [ "$path" = setup ] && [ "$installed" = false ] && [ -z "${DUNCKOPS_SETUP_TOKEN:-}" ]; then
         echo "Ate a primeira conta existir, quem abrir este endereco pode cria-la. Crie a sua antes de divulgar o endereco."

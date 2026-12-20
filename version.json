@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "instalador funciona como usuário comum, sem precisar de sudo manual",
-  "version": "0.1.194"
+  "version": "0.1.195",
+  "releaseNotes": "instalador mostra o endereço da rede local quando o IP público é de NAT"
 }
