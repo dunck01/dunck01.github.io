@@ -1,4 +1,4 @@
 {
-  "version": "1.0.5",
-  "releaseNotes": "métricas de queries calculadas por período (delta entre snapshots)"
+  "version": "1.0.6",
+  "releaseNotes": "validação de restore não deixa pasta do clone no storage"
 }
