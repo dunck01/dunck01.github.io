@@ -78,6 +78,8 @@ rollback_cleanup() {
     fi
     rm -rf -- "$saved_config"
     rmdir .platform-update-lock 2> /dev/null || true
+    # Exit codes for the panel: 2 = needs --restore-control-db, 3 = stopped before changing anything, 1 = failed after.
+    if [ "$result" -ne 0 ] && [ "$result" -ne 2 ] && [ "$restarting" = false ]; then exit 3; fi
 }
 trap rollback_cleanup EXIT
 for file in "${CONFIG_FILES[@]}"; do

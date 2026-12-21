@@ -1,4 +1,4 @@
 {
-  "version": "1.0.2",
-  "releaseNotes": "o dono da instalação enxerga os containers do servidor"
+  "releaseNotes": "rollback pelo painel e pré-requisitos confirmados compactos",
+  "version": "1.0.3"
 }
