@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "rollback pelo painel e pré-requisitos confirmados compactos",
-  "version": "1.0.3"
+  "version": "1.0.4",
+  "releaseNotes": "queries com maior impacto mostram só as consultas da aplicação"
 }
