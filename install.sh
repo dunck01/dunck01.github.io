@@ -654,7 +654,7 @@ msg "Comandos úteis:" "Useful commands:"
 echo "  Status   : docker compose $COMPOSE_ARGS ps"
 echo "  Logs     : docker compose $COMPOSE_ARGS logs -f"
 msg "  Atualizar: cd $INSTALL_DIR && ./scripts/update.sh" "  Update   : cd $INSTALL_DIR && ./scripts/update.sh"
-msg "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <versao>" "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh <version>"
+msg "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh" "  Rollback : cd $INSTALL_DIR && ./scripts/rollback.sh"
 msg "  Senha    : sudo docker exec -it dunckops-api dunckops reset-password <email>" "  Password : sudo docker exec -it dunckops-api dunckops reset-password <email>"
 echo ""
 report_install_access setup

@@ -34,18 +34,22 @@ if [ -f "$DOCKER_OPS_FILE" ]; then
     COMPOSE_ARGS="$COMPOSE_ARGS -f $DOCKER_OPS_FILE"
 fi
 
-msg "Copiando o .env..." "Backing up .env..."
+# The installed release: rollback.sh returns to it from this backup (its schema, Compose files and agent approval).
+installed_version="$(docker compose $COMPOSE_ARGS config --environment | sed -n 's/^DUNCKOPS_VERSION=//p')"
+[[ "$installed_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || installed_version=unknown
+printf '%s\n' "$installed_version" > "$BACKUP_DIR/VERSION"
+
+msg "Copiando o .env e os arquivos Compose..." "Backing up .env and the Compose files..."
 if [ -f .env ]; then
     cp .env "$BACKUP_DIR/.env.backup"
     msg "Cópia do .env: $BACKUP_DIR/.env.backup" "Env backup: $BACKUP_DIR/.env.backup"
 fi
-
-msg "Copiando os volumes Docker..." "Backing up docker volumes..."
-docker volume inspect dunckops-local-backups >/dev/null
-docker run --rm \
-    -v dunckops-local-backups:/source:ro \
-    -v "$(pwd)/$BACKUP_DIR":/backup \
-    alpine tar czf /backup/volumes.tar.gz -C /source .
+for file in "$COMPOSE_FILE" "$DOCKER_OPS_FILE"; do
+    [ ! -f "$file" ] || cp "$file" "$BACKUP_DIR/$file"
+done
+[ ! -f agent-release/envelope.json ] || cp agent-release/envelope.json "$BACKUP_DIR/agent-release-envelope.json"
+# The local backup volume is not copied: an update never changes those files, and a copy per update would double
+# the disk space of every installation that keeps its backups on the local disk.
 
 msg "Copiando o banco PostgreSQL de controle..." "Backing up the control-plane PostgreSQL database..."
 docker compose $COMPOSE_ARGS exec -T dunckops-db sh -c \
@@ -57,8 +61,26 @@ if [ ! -s "$BACKUP_DIR/control-plane.dump" ]; then
     exit 1
 fi
 
-sha256sum "$BACKUP_DIR/control-plane.dump" "$BACKUP_DIR/volumes.tar.gz" > "$BACKUP_DIR/SHA256SUMS"
-sha256sum --check "$BACKUP_DIR/SHA256SUMS"
+(cd "$BACKUP_DIR" && sha256sum control-plane.dump > SHA256SUMS && sha256sum --check --quiet SHA256SUMS)
+
+# Retention: the newest backup of each of the last two installed releases (enough to roll back one release).
+# Older pre-update backups, and repeated ones of the same release (retried updates), are removed.
+backup_release() {
+    local dir="$1" version=""
+    [ ! -f "$dir/VERSION" ] || version="$(head -n 1 "$dir/VERSION")"
+    [ -n "$version" ] || version="$(sed -n 's/^DUNCKOPS_VERSION=//p' "$dir/.env.backup" 2> /dev/null | tail -n 1 || true)"
+    printf '%s\n' "${version:-unknown}"
+}
+kept_releases=" "
+while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    release="$(backup_release "$dir")"
+    if [ "$release" != unknown ] && [[ "$kept_releases" != *" $release "* ]] && [ "$(printf '%s' "$kept_releases" | wc -w)" -lt 2 ]; then
+        kept_releases="$kept_releases$release "
+        continue
+    fi
+    [ "$dir" = "$BACKUP_DIR" ] || rm -rf -- "$dir"
+done < <(find ./backups -mindepth 1 -maxdepth 1 -type d -name 'pre-update-[0-9]*' | sort -r)
 
 echo ""
 msg "=== Backup concluído ===" "=== Backup Complete ==="
@@ -68,6 +90,6 @@ echo ""
 msg "Conteúdo:" "Contents:"
 ls -lh "$BACKUP_DIR"
 echo ""
-msg "O banco de controle e o volume de backups locais foram copiados com evidência SHA-256." "Control-plane database and local backup volume were captured with SHA-256 evidence."
+msg "O banco de controle foi copiado com evidência SHA-256. Ficam guardados os backups das duas últimas versões instaladas." "The control-plane database was captured with SHA-256 evidence. Backups of the last two installed releases are kept."
 msg "Agora você pode rodar com segurança: cd $PROJECT_DIR && ./scripts/update.sh" "You can now safely run: cd $PROJECT_DIR && ./scripts/update.sh"
 echo ""

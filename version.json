@@ -1,4 +1,4 @@
 {
-  "version": "1.0.0",
-  "releaseNotes": "Maintenance release."
+  "releaseNotes": "atualização libera espaço e rollback volta para a versão anterior com segurança",
+  "version": "1.0.1"
 }

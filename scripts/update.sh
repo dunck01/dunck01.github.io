@@ -385,6 +385,21 @@ for script in update.sh rollback.sh backup-before-update.sh; do
     chmod +x "scripts/$script"
 done
 
+# Disk space: remove DunckOps images of older releases, keeping the new one and the previous one (rollback.sh returns
+# to it without a download). Images still used by any container, running or stopped, are kept by Docker itself.
+# Best effort: a failure here never fails a verified update.
+prune_old_release_images() {
+    local ref tag removed=0
+    while IFS= read -r ref; do
+        [[ "$ref" =~ ^ghcr\.io/[A-Za-z0-9_.-]+/dunckops-[a-z0-9-]+:([0-9]+\.[0-9]+\.[0-9]+)$ ]] || continue
+        tag="${BASH_REMATCH[1]}"
+        if [ "$tag" = "$TARGET_VERSION" ] || [ "$tag" = "$old_version" ]; then continue; fi
+        if docker image rm -- "$ref" > /dev/null 2>&1; then removed=$((removed + 1)); fi
+    done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' 2> /dev/null || true)
+    msg "Imagens de versões antigas removidas: $removed (mantidas: $TARGET_VERSION e $old_version)." "Images of older releases removed: $removed (kept: $TARGET_VERSION and $old_version)."
+}
+prune_old_release_images || true
+
 echo ""
 msg "=== Atualização concluída ===" "=== Update Complete ==="
 update_state completed release_verified
