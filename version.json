@@ -1,4 +1,4 @@
 {
-  "releaseNotes": "atualização libera espaço e rollback volta para a versão anterior com segurança",
-  "version": "1.0.1"
+  "version": "1.0.2",
+  "releaseNotes": "o dono da instalação enxerga os containers do servidor"
 }
