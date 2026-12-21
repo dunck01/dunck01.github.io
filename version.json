@@ -1,4 +1,4 @@
 {
-  "version": "1.0.4",
-  "releaseNotes": "queries com maior impacto mostram só as consultas da aplicação"
+  "version": "1.0.5",
+  "releaseNotes": "métricas de queries calculadas por período (delta entre snapshots)"
 }
